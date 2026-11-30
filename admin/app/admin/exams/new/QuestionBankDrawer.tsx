@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { 
   Database, 
   Search, 
@@ -614,22 +614,40 @@ export default function QuestionBankDrawer({
                         let optData: any = {};
                         try { optData = it.options_json ? JSON.parse(it.options_json) : {}; } catch {}
                         const problemImages = optData.problem_images || [];
+                        const targetSlot = typeof optData.target_slot === "number" && optData.target_slot >= 0
+                          ? optData.target_slot
+                          : problemImages.length;
 
                         return (
                           <div className="mt-2 bg-slate-50 p-2 rounded-xl border border-slate-200/80 space-y-1.5">
                             {problemImages.length > 0 && (
                               <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
-                                {problemImages.map((img: string, pIdx: number) => (
-                                  <div key={pIdx} className="flex items-center gap-1.5 shrink-0">
-                                    <div className="w-10 h-10 bg-white rounded-lg border border-slate-200 flex items-center justify-center p-1 shadow-2xs">
-                                      <img src={img} alt={`Fig ${pIdx + 1}`} className="max-w-full max-h-full object-contain" />
-                                    </div>
-                                    <span className="text-slate-300 text-xs">→</span>
-                                  </div>
-                                ))}
-                                <div className="w-10 h-10 bg-amber-50 rounded-lg border-2 border-dashed border-amber-400 flex flex-col items-center justify-center text-amber-600 shrink-0">
-                                  <span className="text-sm font-black">?</span>
-                                </div>
+                                {Array.from({ length: problemImages.length + 1 }).map((_, sIdx) => {
+                                  const isTarget = sIdx === targetSlot;
+                                  const img = sIdx < problemImages.length ? problemImages[sIdx] : null;
+
+                                  return (
+                                    <React.Fragment key={sIdx}>
+                                      {isTarget && (
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                          <div className="w-10 h-10 bg-amber-50 rounded-lg border-2 border-dashed border-amber-400 flex flex-col items-center justify-center text-amber-600 shrink-0">
+                                            <span className="text-sm font-black">?</span>
+                                          </div>
+                                          {sIdx < problemImages.length && <span className="text-slate-300 text-xs">→</span>}
+                                        </div>
+                                      )}
+                                      {img && (
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                          <div className="w-10 h-10 bg-white rounded-lg border border-slate-200 flex items-center justify-center p-1 shadow-2xs">
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img src={img} alt={`Fig ${sIdx + 1}`} className="max-w-full max-h-full object-contain" />
+                                          </div>
+                                          {(sIdx < problemImages.length - 1 || targetSlot > sIdx) && <span className="text-slate-300 text-xs">→</span>}
+                                        </div>
+                                      )}
+                                    </React.Fragment>
+                                  );
+                                })}
                               </div>
                             )}
                           </div>

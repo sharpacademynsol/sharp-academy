@@ -2424,8 +2424,12 @@ app.get('/exam/:examId', async (c) => {
                       {qType === "non_verbal" && (
                         <div class="pt-2 space-y-4">
                           
-                          {/* SUBTYPE 1: SERIES */}
-                          {(!optData.sub_type || optData.sub_type === "series") && (
+                          {/* SUBTYPE 1: SERIES / SEQUENCE & GENERAL NON-VERBAL */}
+                          {(!optData.sub_type ||
+                            optData.sub_type === "series" ||
+                            optData.sub_type === "completion_of_series" ||
+                            optData.sub_type.includes("series") ||
+                            (!["analogy", "matrix"].includes(optData.sub_type) && (optData.problem_images || []).length > 0)) && (
                             <div class="p-4 sm:p-5 rounded-2xl bg-amber-50/50 border border-amber-200 space-y-3">
                               <span class="text-[11px] font-black uppercase tracking-wider text-amber-900 block">
                                 Problem Sequence Strip (Left to Right Transformation):
@@ -2452,8 +2456,14 @@ app.get('/exam/:examId', async (c) => {
                                 <div class="flex flex-col items-center shrink-0">
                                   <span class="text-[10px] font-bold text-amber-800 mb-1">Next (?)</span>
                                   <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl border-2 border-dashed border-amber-500 bg-amber-100/60 flex flex-col items-center justify-center text-amber-700 animate-pulse">
-                                    <span class="text-2xl font-black">?</span>
-                                    <span class="text-[9px] font-bold text-amber-800">Missing</span>
+                                    {optData.target_image_url ? (
+                                      <img src={optData.target_image_url} alt="Target (?)" class="max-h-full max-w-full object-contain p-1" />
+                                    ) : (
+                                      <>
+                                        <span class="text-2xl font-black">?</span>
+                                        <span class="text-[9px] font-bold text-amber-800">Missing</span>
+                                      </>
+                                    )}
                                   </div>
                                 </div>
                               </div>

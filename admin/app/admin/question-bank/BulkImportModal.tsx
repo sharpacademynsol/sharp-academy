@@ -1,29 +1,31 @@
 "use client";
+"use client";
 
 import { useState, useRef, useEffect } from "react";
 import * as XLSX from "xlsx";
-import { 
-  FileSpreadsheet, 
-  Download, 
-  Upload, 
-  CheckCircle2, 
-  AlertTriangle, 
-  X, 
-  Check, 
-  FileText, 
-  Info, 
+import {
+  FileSpreadsheet,
+  Download,
+  Upload,
+  CheckCircle2,
+  AlertTriangle,
+  X,
+  Check,
+  FileText,
+  Info,
   Sparkles,
   Layers,
   HelpCircle,
   BrainCircuit,
   Loader2,
-  ArrowRight
+  ArrowRight,
+  Scissors
 } from "lucide-react";
-import { 
-  generateQuestionBankTemplate, 
-  parseQuestionBankExcel, 
-  CourseRef, 
-  ParsedQuestionRow 
+import {
+  generateQuestionBankTemplate,
+  parseQuestionBankExcel,
+  CourseRef,
+  ParsedQuestionRow
 } from "@/lib/excelTemplate";
 import { formatMarkdownPreview } from "@/lib/renderMath";
 
@@ -44,13 +46,15 @@ export default function BulkImportModal({
   onClose,
   courses,
   onImportSuccess,
-  defaultType = "mcq"
+  defaultType = "mcq",
+  onOpenSlicer
 }: {
   isOpen: boolean;
   onClose: () => void;
   courses: CourseRef[];
   onImportSuccess: () => void;
   defaultType?: string;
+  onOpenSlicer?: () => void;
 }) {
   const [selectedCourseId, setSelectedCourseId] = useState<string>(
     courses[0]?.id ? String(courses[0].id) : "1"
@@ -64,7 +68,7 @@ export default function BulkImportModal({
       setSelectedType(defaultType);
     }
   }, [defaultType, isOpen]);
-  
+
   // File upload & parsing state
   const [file, setFile] = useState<File | null>(null);
   const [parsedRows, setParsedRows] = useState<ParsedQuestionRow[]>([]);
@@ -176,7 +180,7 @@ export default function BulkImportModal({
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
       <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-4xl overflow-hidden my-6 animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[90vh] relative">
-        
+
         {/* Lateral Data Load Progress Spinner Overlay */}
         {isSubmitting && (
           <div className="absolute inset-0 z-50 bg-white/95 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center space-y-4 animate-in fade-in duration-150">
@@ -199,7 +203,7 @@ export default function BulkImportModal({
             </div>
           </div>
         )}
-        
+
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70 shrink-0">
           <div className="flex items-center gap-2.5">
@@ -225,7 +229,7 @@ export default function BulkImportModal({
 
         {/* Content Body */}
         <div className="p-6 space-y-6 overflow-y-auto flex-1">
-          
+
           {/* STEP 1: Template Configuration & Download */}
           <div className="bg-emerald-50/40 p-5 rounded-2xl border border-emerald-200/80 space-y-4">
             <div className="flex items-center justify-between">
@@ -284,6 +288,35 @@ export default function BulkImportModal({
             </div>
           </div>
 
+          {/* Non-Verbal Image Slicer Callout */}
+          {selectedType === "non_verbal" && onOpenSlicer && (
+            <div className="p-4 rounded-2xl bg-orange-50 border border-orange-200/90 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-orange-600 text-white flex items-center justify-center shrink-0 shadow-2xs">
+                  <Scissors className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-orange-950">
+                    Importing from Scanned Papers or Hand-Drawn Diagrams?
+                  </p>
+                  <p className="text-[11px] text-orange-700 leading-relaxed">
+                    Use the Non-Verbal Image Slicer to clean, deskew, and crop problem & option figures directly into asset-linked questions.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenSlicer();
+                }}
+                className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs transition shrink-0 shadow-2xs active:scale-95 cursor-pointer"
+              >
+                Open Image Slicer
+              </button>
+            </div>
+          )}
+
           {/* STEP 2: Upload Completed File */}
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-slate-800 font-bold text-xs uppercase tracking-wider">
@@ -296,11 +329,10 @@ export default function BulkImportModal({
               onDragOver={(e) => e.preventDefault()}
               onDrop={handleDrop}
               onClick={() => fileInputRef.current?.click()}
-              className={`p-6 border-2 border-dashed rounded-2xl text-center cursor-pointer transition flex flex-col items-center justify-center gap-2 ${
-                file 
-                  ? "border-emerald-400 bg-emerald-50/20" 
+              className={`p-6 border-2 border-dashed rounded-2xl text-center cursor-pointer transition flex flex-col items-center justify-center gap-2 ${file
+                  ? "border-emerald-400 bg-emerald-50/20"
                   : "border-slate-300 hover:border-blue-400 bg-slate-50/60 hover:bg-blue-50/20"
-              }`}
+                }`}
             >
               <input
                 ref={fileInputRef}
@@ -488,7 +520,7 @@ export default function BulkImportModal({
                               ✓ Valid
                             </span>
                           ) : (
-                            <span 
+                            <span
                               className="bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded text-[10px] font-bold"
                               title={r.errors.join("; ")}
                             >

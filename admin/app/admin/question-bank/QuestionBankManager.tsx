@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect, useRef } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
 import { 
   Database, 
@@ -38,7 +38,9 @@ import {
   RefreshCw,
   ChevronLeft,
   ChevronRight,
-  Calculator
+  Calculator,
+  Scissors,
+  FolderTree
 } from "lucide-react";
 
 import { formatMarkdownPreview } from "@/lib/renderMath";
@@ -58,6 +60,15 @@ import {
 } from "@/app/admin/exams/new/verbalReasoningData";
 import BulkImportModal from "./BulkImportModal";
 import FormulaSliderDrawer from "./FormulaSliderDrawer";
+import NonVerbalSlicerModal from "./NonVerbalSlicerModal";
+import SubtypeManagerModal from "./SubtypeManagerModal";
+import { QuestionLiveExamPreviewModal } from "./QuestionLiveExamPreviewModal";
+import {
+  QuestionSubtype,
+  BUILTIN_NON_VERBAL_SUBTYPES,
+  BUILTIN_VERBAL_SUBTYPES,
+  getSubtypeMeta
+} from "@/lib/dynamicSubtypes";
 
 interface Course {
   id: number;
@@ -78,6 +89,7 @@ interface QuestionBankItem {
   options_json: string;
   correct_answer: string;
   explanation?: string;
+  image_url?: string | null;
   tags?: string;
   usage_count: number;
   created_at?: string;
@@ -116,10 +128,10 @@ export function getQuestionSubType(q: QuestionBankItem): string | null {
   try {
     if (!q.options_json) return null;
     const parsed = typeof q.options_json === "string" ? JSON.parse(q.options_json) : q.options_json;
-    if (parsed?.sub_type) return parsed.sub_type;
-    return q.question_type === "verbal_reasoning" ? "analogy" : "series";
+    if (parsed?.sub_type) return String(parsed.sub_type);
+    return null;
   } catch {
-    return q.question_type === "verbal_reasoning" ? "analogy" : "series";
+    return null;
   }
 }
 
@@ -151,8 +163,61 @@ export default function QuestionBankManager({
   // Modal State for Add / Edit
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isBulkImportOpen, setIsBulkImportOpen] = useState(false);
+  const [isSlicerModalOpen, setIsSlicerModalOpen] = useState(false);
+  const [isSubtypeManagerOpen, setIsSubtypeManagerOpen] = useState(false);
+  const [subtypeManagerInitialTab, setSubtypeManagerInitialTab] = useState<"non_verbal" | "verbal_reasoning">("non_verbal");
+  const [dynamicSubtypes, setDynamicSubtypes] = useState<QuestionSubtype[]>([]);
   const [editingQuestion, setEditingQuestion] = useState<QuestionBankItem | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+
+  const loadDynamicSubtypes = async () => {
+    try {
+      const res = await fetch("/api/admin/question-subtypes");
+      if (res.ok) {
+        const data = (await res.json()) as any;
+        setDynamicSubtypes(data.subtypes || []);
+      }
+    } catch (e) {
+      console.warn("[Load Dynamic Subtypes]", e);
+    }
+  };
+
+  useEffect(() => {
+    loadDynamicSubtypes();
+  }, []);
+
+  // Apply sliced question directly into manual drawer
+  const handleApplySlicedQuestion = (data: {
+    subType: string;
+    matrixGrid?: "2x2" | "3x3";
+    problemImages: string[];
+    options: Array<{ id: string; label: string; image_url: string; text?: string }>;
+    correctAnswer: string;
+    questionText: string;
+    explanation: string;
+    topic: string;
+    difficulty: "easy" | "medium" | "hard";
+  }) => {
+    setFormData((prev) => ({
+      ...prev,
+      question_type: "non_verbal",
+      nv_sub_type: data.subType,
+      nv_matrix_grid: data.matrixGrid || "2x2",
+      nv_problem_images: data.problemImages,
+      nv_options: data.options.map((o) => ({
+        id: o.id,
+        label: o.label,
+        image_url: o.image_url,
+        text: o.text || `Option ${o.label}`
+      })),
+      nv_correct: data.correctAnswer,
+      question_text: data.questionText || prev.question_text,
+      explanation: data.explanation || prev.explanation,
+      topic: data.topic || prev.topic,
+      difficulty: data.difficulty || prev.difficulty
+    }));
+    setIsModalOpen(true);
+  };
 
   // Formula & Symbol Studio Slider Drawer State
   const [isFormulaDrawerOpen, setIsFormulaDrawerOpen] = useState(false);
@@ -210,6 +275,9 @@ export default function QuestionBankManager({
     setActionNotice({ text, type });
     setTimeout(() => setActionNotice(null), 3500);
   };
+
+  // Live Exam Simulation Preview Modal State
+  const [previewExamQuestion, setPreviewExamQuestion] = useState<any | null>(null);
 
   // Reset pagination on filter change
   useEffect(() => {
@@ -335,7 +403,7 @@ export default function QuestionBankManager({
     long_min_words: 50,
 
     // Non-Verbal
-    nv_sub_type: "series" as "series" | "analogy" | "matrix" | "odd_one_out",
+    nv_sub_type: "series" as string,
     nv_matrix_grid: "2x2" as "2x2" | "3x3",
     nv_problem_images: [
       getShapeSvg("quad_tr"),
@@ -351,7 +419,7 @@ export default function QuestionBankManager({
     nv_correct: "1",
 
     // Verbal Reasoning
-    vr_sub_type: "analogy" as VerbalReasoningSubType,
+    vr_sub_type: "analogy" as string,
     vr_pair1_left: "Doctor",
     vr_pair1_right: "Hospital",
     vr_pair2_left: "Teacher",
@@ -583,37 +651,59 @@ export default function QuestionBankManager({
     return filteredQuestions.slice(start, start + pageSize);
   }, [filteredQuestions, currentPage, pageSize]);
 
+  // Active Non-Verbal Subtypes (Dynamic + Builtin Fallback)
+  const activeNonVerbalSubtypes = useMemo(() => {
+    const list = dynamicSubtypes.filter((s) => s.parent_type === "non_verbal");
+    const base = list.length > 0 ? list : BUILTIN_NON_VERBAL_SUBTYPES;
+    return base.map(s => ({
+      ...s,
+      title: s.title || s.label,
+      title_ur: s.title_ur || s.label_ur
+    }));
+  }, [dynamicSubtypes]);
+
+  // Active Verbal Reasoning Subtypes (Dynamic + Builtin Fallback)
+  const activeVerbalSubtypes = useMemo(() => {
+    const list = dynamicSubtypes.filter((s) => s.parent_type === "verbal_reasoning");
+    const base = list.length > 0 ? list : BUILTIN_VERBAL_SUBTYPES;
+    return base.map(s => ({
+      ...s,
+      title: s.title || s.label,
+      title_ur: s.title_ur || s.label_ur
+    }));
+  }, [dynamicSubtypes]);
+
   // Subtype counts for Verbal Reasoning (dynamically respecting Course & Difficulty filters)
   const verbalSubCounts = useMemo(() => {
     const counts: Record<string, number> = { all: 0 };
-    VERBAL_SUBTYPES.forEach(s => { counts[s.id] = 0; });
+    activeVerbalSubtypes.forEach(s => { counts[s.code] = 0; });
     questions.forEach(q => {
       if (q.question_type === "verbal_reasoning") {
         if (selectedCourse !== "all" && String(q.course_id) !== selectedCourse) return;
         if (selectedDifficulty !== "all" && q.difficulty !== selectedDifficulty) return;
         counts.all++;
-        const sub = getQuestionSubType(q) || "analogy";
+        const sub = getQuestionSubType(q) || "analogy_tests";
         counts[sub] = (counts[sub] || 0) + 1;
       }
     });
     return counts;
-  }, [questions, selectedCourse, selectedDifficulty]);
+  }, [questions, selectedCourse, selectedDifficulty, activeVerbalSubtypes]);
 
   // Subtype counts for Non-Verbal (dynamically respecting Course & Difficulty filters)
   const nonVerbalSubCounts = useMemo(() => {
     const counts: Record<string, number> = { all: 0 };
-    NON_VERBAL_SUBTYPES.forEach(s => { counts[s.id] = 0; });
+    activeNonVerbalSubtypes.forEach(s => { counts[s.code] = 0; });
     questions.forEach(q => {
       if (q.question_type === "non_verbal") {
         if (selectedCourse !== "all" && String(q.course_id) !== selectedCourse) return;
         if (selectedDifficulty !== "all" && q.difficulty !== selectedDifficulty) return;
         counts.all++;
-        const sub = getQuestionSubType(q) || "series";
+        const sub = getQuestionSubType(q) || "completion_of_series";
         counts[sub] = (counts[sub] || 0) + 1;
       }
     });
     return counts;
-  }, [questions, selectedCourse, selectedDifficulty]);
+  }, [questions, selectedCourse, selectedDifficulty, activeNonVerbalSubtypes]);
 
   // Open modal for Create (with initial question type and subtype matching filter)
   const handleOpenCreate = (initialType: string = "mcq", initialSubType?: string) => {
@@ -1027,7 +1117,7 @@ export default function QuestionBankManager({
   };
 
   // Switch Non-Verbal Sub-Type with dedicated defaults & interfaces
-  const switchNonVerbalSubType = (newSubType: "series" | "analogy" | "matrix" | "odd_one_out") => {
+  const switchNonVerbalSubType = (newSubType: string) => {
     setFormData(prev => {
       let problemImages = [...prev.nv_problem_images];
       let options = [...prev.nv_options];
@@ -1035,7 +1125,7 @@ export default function QuestionBankManager({
       let questionText = prev.question_text;
       const matrixGrid = prev.nv_matrix_grid || "2x2";
 
-      if (newSubType === "odd_one_out") {
+      if (newSubType === "odd_one_out" || newSubType === "classification") {
         problemImages = [];
         if (!questionText || questionText.includes("pattern sequence") || questionText.includes("Figure A is to") || questionText.includes("rules across rows")) {
           questionText = "Four of the five figures share a common geometric property. Select the ONE figure that is the Odd One Out: / ان پانچ اشکال میں سے چار میں یکسانیت ہے۔ مختلف شکل منتخب کریں:";
@@ -1091,8 +1181,7 @@ export default function QuestionBankManager({
         if (options.length > 4) {
           options = options.slice(0, 4);
         }
-      } else {
-        // series
+      } else if (newSubType === "series") {
         if (problemImages.length < 3) {
           problemImages = [
             getShapeSvg("quad_tr"),
@@ -1106,6 +1195,9 @@ export default function QuestionBankManager({
         if (options.length > 4) {
           options = options.slice(0, 4);
         }
+      } else {
+        const meta = getSubtypeMeta(newSubType, "non_verbal");
+        questionText = `${meta.title}: Examine the problem figure and identify the correct matching choice / ${meta.title_ur}: سوالیہ شکل دیکھ کر درست جواب کا انتخاب کریں:`;
       }
 
       return {
@@ -1136,7 +1228,7 @@ export default function QuestionBankManager({
   };
 
   // Switch Verbal Reasoning Sub-Type with dedicated defaults & interfaces
-  const switchVerbalSubType = (newSubType: VerbalReasoningSubType) => {
+  const switchVerbalSubType = (newSubType: string) => {
     setFormData(prev => {
       let options = [...prev.vr_options];
       let correct = prev.vr_correct;
@@ -1163,7 +1255,7 @@ export default function QuestionBankManager({
           { id: "4", label: "D", text: "108" }
         ];
         correct = "1";
-      } else if (newSubType === "odd_one_out") {
+      } else if (newSubType === "odd_one_out" || newSubType === "classification") {
         questionText = "Identify the word that does NOT belong to the same group as the others: / نیچے دیے گئے الفاظ میں سے غیر متعلق لفظ کی نشاندہی کریں:";
         topic = "Verbal Reasoning - Classification";
         options = [
@@ -1194,6 +1286,19 @@ export default function QuestionBankManager({
           { id: "4", label: "D", text: "His Mother (اس کی ماں)" }
         ];
         correct = "1";
+      } else {
+        const meta = getSubtypeMeta(newSubType, "verbal_reasoning");
+        questionText = `${meta.title} problem. Solve the following: / ${meta.title_ur} سے متعلق سوال حل کریں:`;
+        topic = `Verbal Reasoning - ${meta.title}`;
+        if (options.length === 0) {
+          options = [
+            { id: "1", label: "A", text: "Option A" },
+            { id: "2", label: "B", text: "Option B" },
+            { id: "3", label: "C", text: "Option C" },
+            { id: "4", label: "D", text: "Option D" }
+          ];
+          correct = "1";
+        }
       }
 
       return {
@@ -1567,45 +1672,117 @@ export default function QuestionBankManager({
     }
 
     if (q.question_type === "non_verbal") {
-      const problemImages = optData.problem_images || [];
-      const options = optData.options || [];
-      const subType = optData.sub_type || "series";
+      let optData: any = {};
+      try {
+        optData = typeof q.options_json === "string" ? JSON.parse(q.options_json) : (q.options_json || {});
+      } catch {
+        optData = {};
+      }
+      const problemImages: string[] = Array.isArray(optData.problem_images)
+        ? optData.problem_images
+        : Array.isArray(optData.problems)
+        ? optData.problems
+        : [];
+      const options = Array.isArray(optData.options) ? optData.options : [];
+      const subType = String(optData.sub_type || "series").toLowerCase();
+      const isAnalogy = subType === "analogy" || subType.includes("analogy");
+      const isMatrix = subType === "matrix" || subType.includes("matrix");
+      const isSequenceOrGeneral = !isAnalogy && !isMatrix && (problemImages.length > 0 || Boolean(q.image_url));
 
       return (
         <div className="mt-3 space-y-3 bg-slate-50/80 p-3.5 rounded-2xl border border-slate-200/90">
-          {/* PROBLEM SEQUENCE STRIP */}
-          {subType === "series" && problemImages.length > 0 && (
-            <div>
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
-                Pattern Sequence (1 ➔ 2 ➔ 3 ➔ ?):
-              </span>
-              <div className="flex items-center gap-2 overflow-x-auto py-1">
-                {problemImages.map((img: string, iIdx: number) => (
-                  <div key={iIdx} className="flex items-center gap-2 shrink-0">
-                    <div className="flex flex-col items-center">
-                      <span className="text-[9px] font-bold text-slate-400 mb-0.5">Fig {iIdx + 1}</span>
-                      <div className="w-14 h-14 bg-white rounded-xl border border-slate-200 flex items-center justify-center p-1.5 shadow-2xs">
-                        <img src={img} alt={`Figure ${iIdx + 1}`} className="max-w-full max-h-full object-contain" />
-                      </div>
-                    </div>
-                    {iIdx < problemImages.length - 1 && (
-                      <span className="text-slate-300 font-bold text-sm select-none">→</span>
+          {/* PROBLEM SEQUENCE / STIMULUS STRIP */}
+          {isSequenceOrGeneral && (() => {
+            const isSequence =
+              subType === "series" ||
+              subType === "completion_of_series" ||
+              subType.includes("series") ||
+              subType.includes("completion") ||
+              optData.target_slot !== undefined ||
+              optData.target_placeholder !== undefined;
+
+            const targetSlot = typeof optData.target_slot === "number" && optData.target_slot >= 0
+              ? optData.target_slot
+              : problemImages.length;
+
+            return (
+              <div>
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+                  {isSequence
+                    ? `Problem Figures Sequence (Target at Slot ${targetSlot + 1}):`
+                    : `Problem / Stimulus Figures (${problemImages.length}):`}
+                </span>
+
+                {problemImages.length > 0 ? (
+                  <div className="flex items-center gap-2 overflow-x-auto py-1">
+                    {isSequence ? (
+                      Array.from({ length: problemImages.length + 1 }).map((_, sIdx) => {
+                        const isTarget = sIdx === targetSlot;
+                        const img = sIdx < problemImages.length ? problemImages[sIdx] : null;
+
+                        return (
+                          <React.Fragment key={sIdx}>
+                            {isTarget && (
+                              <div className="flex items-center gap-2 shrink-0">
+                                <div className="flex flex-col items-center">
+                                  <span className="text-[9px] font-black text-amber-600 mb-0.5">Target (?)</span>
+                                  <div className="w-14 h-14 bg-amber-50 rounded-xl border-2 border-dashed border-amber-400 flex flex-col items-center justify-center text-amber-600 shadow-2xs">
+                                    {optData.target_image_url ? (
+                                      <img src={optData.target_image_url} alt="Target (?)" className="max-w-full max-h-full object-contain" />
+                                    ) : (
+                                      <>
+                                        <span className="text-xl font-black">?</span>
+                                        <span className="text-[8px] font-bold text-amber-700">Missing</span>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                                {sIdx < problemImages.length && (
+                                  <span className="text-amber-500 font-bold text-sm select-none">→</span>
+                                )}
+                              </div>
+                            )}
+
+                            {img && (
+                              <div className="flex items-center gap-2 shrink-0">
+                                <div className="flex flex-col items-center">
+                                  <span className="text-[9px] font-bold text-slate-400 mb-0.5">Fig {sIdx + 1}</span>
+                                  <div className="w-14 h-14 bg-white rounded-xl border border-slate-200 flex items-center justify-center p-1.5 shadow-2xs">
+                                    <img src={img} alt={`Figure ${sIdx + 1}`} className="max-w-full max-h-full object-contain" />
+                                  </div>
+                                </div>
+                                {(sIdx < problemImages.length - 1 || targetSlot > sIdx) && (
+                                  <span className="text-slate-300 font-bold text-sm select-none">→</span>
+                                )}
+                              </div>
+                            )}
+                          </React.Fragment>
+                        );
+                      })
+                    ) : (
+                      problemImages.map((img, pIdx) => (
+                        <div key={pIdx} className="flex items-center gap-2 shrink-0">
+                          <div className="flex flex-col items-center">
+                            <span className="text-[9px] font-bold text-slate-400 mb-0.5">Fig {pIdx + 1}</span>
+                            <div className="w-14 h-14 bg-white rounded-xl border border-slate-200 flex items-center justify-center p-1.5 shadow-2xs">
+                              <img src={img} alt={`Figure ${pIdx + 1}`} className="max-w-full max-h-full object-contain" />
+                            </div>
+                          </div>
+                          {pIdx < problemImages.length - 1 && (
+                            <span className="text-slate-300 font-bold text-sm select-none">→</span>
+                          )}
+                        </div>
+                      ))
                     )}
                   </div>
-                ))}
-
-                {/* Question Mark (?) Target Placeholder */}
-                <span className="text-amber-500 font-bold text-base select-none">→</span>
-                <div className="flex flex-col items-center shrink-0">
-                  <span className="text-[9px] font-black text-amber-600 mb-0.5">Next (?)</span>
-                  <div className="w-14 h-14 bg-amber-50 rounded-xl border-2 border-dashed border-amber-400 flex flex-col items-center justify-center text-amber-600 shadow-2xs animate-pulse">
-                    <span className="text-xl font-black">?</span>
-                    <span className="text-[8px] font-bold text-amber-700">Missing</span>
+                ) : q.image_url ? (
+                  <div className="py-1">
+                    <img src={q.image_url} alt="Stimulus Figure" className="max-h-36 object-contain rounded-xl border border-slate-200 bg-white p-1" />
                   </div>
-                </div>
+                ) : null}
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* ANALOGY SUB-TYPE */}
           {subType === "analogy" && (
@@ -2072,64 +2249,79 @@ export default function QuestionBankManager({
 
           {/* Subtype Dropdown (Available for verbal/non-verbal or when no specific type chosen) */}
           {(!selectedType || selectedType === "all" || selectedType === "verbal_reasoning" || selectedType === "non_verbal") && (
-            <div className="w-full md:w-60 animate-in fade-in duration-150">
-              <select
-                value={selectedSubType}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setSelectedSubType(val);
-                  if (val && val !== "all" && (!selectedType || selectedType === "all")) {
-                    const isVerbal = VERBAL_SUBTYPES.some(s => s.id === val);
-                    const isNonVerbal = NON_VERBAL_SUBTYPES.some(s => s.id === val);
-                    if (isVerbal) setSelectedType("verbal_reasoning");
-                    else if (isNonVerbal) setSelectedType("non_verbal");
-                  }
+            <div className="flex items-center gap-1.5 w-full md:w-auto animate-in fade-in duration-150">
+              <div className="w-full md:w-64">
+                <select
+                  value={selectedSubType}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSelectedSubType(val);
+                    if (val && val !== "all" && (!selectedType || selectedType === "all")) {
+                      const isVerbal = activeVerbalSubtypes.some(s => s.code === val);
+                      const isNonVerbal = activeNonVerbalSubtypes.some(s => s.code === val);
+                      if (isVerbal) setSelectedType("verbal_reasoning");
+                      else if (isNonVerbal) setSelectedType("non_verbal");
+                    }
+                  }}
+                  className={`w-full px-3 py-2 border rounded-xl text-xs font-medium focus:outline-none focus:ring-2 transition cursor-pointer ${
+                    selectedSubType
+                      ? "bg-teal-50/70 border-teal-300 text-teal-900 font-bold focus:ring-teal-500/20 focus:border-teal-500"
+                      : "bg-slate-50 border-slate-200 text-slate-700 focus:bg-white focus:ring-blue-500/20 focus:border-blue-500"
+                  }`}
+                >
+                  <option value="">Select Question Subtype</option>
+                  <option value="all">
+                    {selectedType === "verbal_reasoning"
+                      ? `All Verbal Subtypes (${verbalSubCounts.all})`
+                      : selectedType === "non_verbal"
+                      ? `All Non-Verbal Subtypes (${nonVerbalSubCounts.all})`
+                      : "All Question Subtypes"}
+                  </option>
+                  {selectedType === "verbal_reasoning" ? (
+                    activeVerbalSubtypes.map(sub => (
+                      <option key={sub.code} value={sub.code}>
+                        {sub.icon} {sub.title} ({sub.title_ur}) {verbalSubCounts[sub.code] ? `(${verbalSubCounts[sub.code]})` : ""}
+                      </option>
+                    ))
+                  ) : selectedType === "non_verbal" ? (
+                    activeNonVerbalSubtypes.map(sub => (
+                      <option key={sub.code} value={sub.code}>
+                        {sub.icon} {sub.title} ({sub.title_ur}) {nonVerbalSubCounts[sub.code] ? `(${nonVerbalSubCounts[sub.code]})` : ""}
+                      </option>
+                    ))
+                  ) : (
+                    <>
+                      <optgroup label="🧠 Verbal Reasoning Subtypes">
+                        {activeVerbalSubtypes.map(sub => (
+                          <option key={`vr_${sub.code}`} value={sub.code}>
+                            {sub.icon} {sub.title} ({sub.title_ur})
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="📐 Non-Verbal Subtypes">
+                        {activeNonVerbalSubtypes.map(sub => (
+                          <option key={`nv_${sub.code}`} value={sub.code}>
+                            {sub.icon} {sub.title} ({sub.title_ur})
+                          </option>
+                        ))}
+                      </optgroup>
+                    </>
+                  )}
+                </select>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSubtypeManagerInitialTab(selectedType === "non_verbal" ? "non_verbal" : "verbal_reasoning");
+                  setIsSubtypeManagerOpen(true);
                 }}
-                className={`w-full px-3 py-2 border rounded-xl text-xs font-medium focus:outline-none focus:ring-2 transition cursor-pointer ${
-                  selectedSubType
-                    ? "bg-teal-50/70 border-teal-300 text-teal-900 font-bold focus:ring-teal-500/20 focus:border-teal-500"
-                    : "bg-slate-50 border-slate-200 text-slate-700 focus:bg-white focus:ring-blue-500/20 focus:border-blue-500"
-                }`}
+                title="Manage / Add Dynamic Sub-Types"
+                className="px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 hover:text-slate-900 border border-slate-200 rounded-xl transition flex items-center gap-1.5 shrink-0 shadow-2xs cursor-pointer"
               >
-                <option value="">Select Question Subtype</option>
-                <option value="all">
-                  {selectedType === "verbal_reasoning"
-                    ? `All Verbal Subtypes (${verbalSubCounts.all})`
-                    : selectedType === "non_verbal"
-                    ? `All Non-Verbal Subtypes (${nonVerbalSubCounts.all})`
-                    : "All Question Subtypes"}
-                </option>
-                {selectedType === "verbal_reasoning" ? (
-                  VERBAL_SUBTYPES.map(sub => (
-                    <option key={sub.id} value={sub.id}>
-                      {sub.icon} {sub.label} ({sub.labelUrdu}) {verbalSubCounts[sub.id] ? `(${verbalSubCounts[sub.id]})` : ""}
-                    </option>
-                  ))
-                ) : selectedType === "non_verbal" ? (
-                  NON_VERBAL_SUBTYPES.map(sub => (
-                    <option key={sub.id} value={sub.id}>
-                      {sub.icon} {sub.label} ({sub.labelUrdu}) {nonVerbalSubCounts[sub.id] ? `(${nonVerbalSubCounts[sub.id]})` : ""}
-                    </option>
-                  ))
-                ) : (
-                  <>
-                    <optgroup label="🧠 Verbal Reasoning Subtypes">
-                      {VERBAL_SUBTYPES.map(sub => (
-                        <option key={`vr_${sub.id}`} value={sub.id}>
-                          {sub.icon} {sub.label} ({sub.labelUrdu})
-                        </option>
-                      ))}
-                    </optgroup>
-                    <optgroup label="📐 Non-Verbal Subtypes">
-                      {NON_VERBAL_SUBTYPES.map(sub => (
-                        <option key={`nv_${sub.id}`} value={sub.id}>
-                          {sub.icon} {sub.label} ({sub.labelUrdu})
-                        </option>
-                      ))}
-                    </optgroup>
-                  </>
-                )}
-              </select>
+                <FolderTree className="w-3.5 h-3.5 text-teal-600" />
+                <span className="hidden sm:inline">Sub-Types</span>
+              </button>
             </div>
           )}
 
@@ -2205,8 +2397,8 @@ export default function QuestionBankManager({
                 <span>Subtype:</span>
                 <span className="underline font-black">
                   {selectedType === "verbal_reasoning"
-                    ? VERBAL_SUBTYPES.find(s => s.id === selectedSubType)?.label || selectedSubType
-                    : NON_VERBAL_SUBTYPES.find(s => s.id === selectedSubType)?.label || selectedSubType}
+                    ? activeVerbalSubtypes.find(s => s.code === selectedSubType)?.title || selectedSubType
+                    : activeNonVerbalSubtypes.find(s => s.code === selectedSubType)?.title || selectedSubType}
                 </span>
                 <button
                   onClick={() => setSelectedSubType("")}
@@ -2236,6 +2428,16 @@ export default function QuestionBankManager({
             >
               <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
               <span>Bulk Import {selectedType && selectedType !== "all" ? `(${TYPE_CONFIG[selectedType]?.label || selectedType})` : "(Excel)"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsSlicerModalOpen(true)}
+              className="text-xs font-bold text-orange-800 bg-orange-50 hover:bg-orange-100 border border-orange-200/80 px-3.5 py-2 rounded-xl transition shadow-2xs flex items-center gap-1.5 active:scale-95 cursor-pointer"
+              title="Clean, deskew, and slice non-verbal diagrams from textbook scans or images"
+            >
+              <Scissors className="w-4 h-4 text-orange-600" />
+              <span>Non-Verbal Slicer</span>
             </button>
 
             <button
@@ -2453,6 +2655,16 @@ export default function QuestionBankManager({
                       <span className="text-[11px] text-slate-400 font-medium">
                         Used in <strong className="text-slate-700">{q.usage_count || 0}</strong> exams
                       </span>
+
+                      <button
+                        type="button"
+                        onClick={() => setPreviewExamQuestion(q)}
+                        className="px-2.5 py-1 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg flex items-center gap-1.5 transition cursor-pointer shadow-2xs active:scale-95"
+                        title="Preview how this question looks to candidates in the live CBT exam with options and step-by-step explanation"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-indigo-600" />
+                        <span>Show (Exam View)</span>
+                      </button>
 
                       <button
                         onClick={() => handleOpenEdit(q)}
@@ -3228,33 +3440,66 @@ export default function QuestionBankManager({
                 <div className="space-y-4 bg-orange-50/30 p-4 rounded-2xl border border-orange-200/80">
                   {/* Subtype Switcher */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-orange-950 text-xs font-bold">
-                      <Layers className="w-4 h-4 text-orange-600" />
-                      <span>Non-Verbal Sub-Type:</span>
+                    <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5 text-orange-950 text-xs font-bold">
+                        <Layers className="w-4 h-4 text-orange-600" />
+                        <span>Non-Verbal Sub-Type:</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsSlicerModalOpen(true)}
+                        className="text-[11px] font-bold text-orange-800 bg-white hover:bg-orange-50 border border-orange-300 px-2.5 py-1 rounded-xl transition flex items-center gap-1 shadow-2xs cursor-pointer"
+                      >
+                        <Scissors className="w-3.5 h-3.5 text-orange-600" />
+                        <span>Scan & Slice from Image</span>
+                      </button>
                     </div>
 
-                    <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-orange-200 text-xs font-bold">
-                      {[
-                        { id: "series" as const, label: "Series (تسلسل)", icon: "➡️" },
-                        { id: "analogy" as const, label: "Analogy (تشبیہ)", icon: "🔄" },
-                        { id: "matrix" as const, label: "Matrix (میٹرکس)", icon: "▦" },
-                        { id: "odd_one_out" as const, label: "Odd One Out (مختلف)", icon: "⭐" },
-                      ].map((st) => (
-                        <button
-                          key={st.id}
-                          type="button"
-                          onClick={() => switchNonVerbalSubType(st.id)}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 ${
-                            formData.nv_sub_type === st.id
-                              ? "bg-orange-600 text-white shadow-2xs"
-                              : "text-slate-600 hover:bg-slate-50"
-                          }`}
-                        >
-                          <span>{st.icon}</span>
-                          <span>{st.label}</span>
-                        </button>
-                      ))}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <select
+                        value={formData.nv_sub_type}
+                        onChange={(e) => switchNonVerbalSubType(e.target.value)}
+                        className="px-3 py-1.5 bg-white border border-orange-300 rounded-xl text-xs font-bold text-orange-950 focus:ring-2 focus:ring-orange-500/20 focus:outline-none cursor-pointer"
+                      >
+                        {activeNonVerbalSubtypes.map((st) => (
+                          <option key={st.code} value={st.code}>
+                            {st.icon} {st.title} ({st.title_ur}) {!st.is_system ? "⭐ Custom" : ""}
+                          </option>
+                        ))}
+                      </select>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSubtypeManagerInitialTab("non_verbal");
+                          setIsSubtypeManagerOpen(true);
+                        }}
+                        className="px-2.5 py-1.5 text-xs font-bold text-orange-800 bg-white hover:bg-orange-100 border border-orange-300 rounded-xl transition flex items-center gap-1 cursor-pointer shrink-0 shadow-2xs"
+                        title="Manage / Add Dynamic Non-Verbal Sub-Types"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Manage Subtypes</span>
+                      </button>
                     </div>
+                  </div>
+
+                  {/* Quick Subtype Pills */}
+                  <div className="flex items-center gap-1 overflow-x-auto py-0.5">
+                    {activeNonVerbalSubtypes.slice(0, 6).map((st) => (
+                      <button
+                        key={st.code}
+                        type="button"
+                        onClick={() => switchNonVerbalSubType(st.code)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 shrink-0 ${
+                          formData.nv_sub_type === st.code
+                            ? "bg-orange-600 text-white shadow-2xs"
+                            : "bg-white text-slate-600 border border-orange-200 hover:bg-orange-50"
+                        }`}
+                      >
+                        <span>{st.icon}</span>
+                        <span>{st.title}</span>
+                      </button>
+                    ))}
                   </div>
 
                   {/* Contextual 1-Click Demos per Subtype */}
@@ -3856,16 +4101,104 @@ export default function QuestionBankManager({
                     </div>
                   )}
 
+                  {/* General / Dynamic Subtype Problem Figures Strip (e.g. Lateral Inversion, Paper Folding, Embedded Figure, etc.) */}
+                  {!["series", "analogy", "matrix", "odd_one_out", "classification"].includes(formData.nv_sub_type) && (
+                    <div className="space-y-3 bg-white p-4 rounded-2xl border border-orange-200/90 shadow-2xs">
+                      {(() => {
+                        const meta = getSubtypeMeta(formData.nv_sub_type, "non_verbal");
+                        return (
+                          <>
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <span className="w-8 h-8 rounded-xl bg-orange-100 text-orange-800 flex items-center justify-center font-black text-sm shrink-0">
+                                  {meta.icon}
+                                </span>
+                                <div>
+                                  <h5 className="text-xs font-bold text-orange-950 uppercase tracking-wide flex items-center gap-2">
+                                    <span>{meta.title}</span>
+                                    <span className="font-urdu font-normal text-orange-700">({meta.title_ur})</span>
+                                  </h5>
+                                  <p className="text-[11px] text-slate-500">
+                                    {meta.description}
+                                  </p>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setFormData(prev => ({
+                                    ...prev,
+                                    nv_problem_images: [...prev.nv_problem_images, getShapeSvg("poly_square_hollow")]
+                                  }));
+                                }}
+                                className="text-[10px] font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 px-2.5 py-1 rounded-lg border border-orange-200 flex items-center gap-1 transition"
+                              >
+                                <Plus className="w-3 h-3" />
+                                <span>Add Problem Figure</span>
+                              </button>
+                            </div>
+
+                            {/* Problem Figures Horizontal Strip */}
+                            <div className="space-y-1.5 pt-1">
+                              <span className="text-[10px] font-bold text-slate-500 uppercase">
+                                Problem Figures / سوالیہ اشکال ({formData.nv_problem_images.length}):
+                              </span>
+                              <div className="flex items-center gap-2.5 overflow-x-auto py-2 px-1">
+                                {formData.nv_problem_images.map((img, fIdx) => (
+                                  <div key={fIdx} className="flex flex-col items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200 hover:border-orange-300 transition shrink-0">
+                                    <div className="flex items-center justify-between w-full">
+                                      <span className="text-[9px] font-bold text-slate-400">Figure {fIdx + 1}</span>
+                                      {formData.nv_problem_images.length > 1 && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const copy = formData.nv_problem_images.filter((_, i) => i !== fIdx);
+                                            setFormData({ ...formData, nv_problem_images: copy });
+                                          }}
+                                          className="text-slate-400 hover:text-rose-600 text-xs"
+                                        >
+                                          ✕
+                                        </button>
+                                      )}
+                                    </div>
+                                    <div className="w-16 h-16 rounded-lg border border-slate-200 p-1 flex items-center justify-center bg-white shadow-2xs">
+                                      {img ? (
+                                        <img src={img} alt={`Problem Figure ${fIdx + 1}`} className="max-w-full max-h-full object-contain" />
+                                      ) : (
+                                        <span className="text-[9px] text-slate-300">Empty</span>
+                                      )}
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setShapePickerTarget({ targetType: "problem", slotIndex: fIdx });
+                                        setIsShapePickerOpen(true);
+                                      }}
+                                      className="text-[9px] font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 px-2 py-0.5 rounded border border-orange-200/60"
+                                    >
+                                      Pick Shape
+                                    </button>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          </>
+                        );
+                      })()}
+                    </div>
+                  )}
+
                   {/* ======================================================== */}
                   {/* CANDIDATE CHOICES: For Series, Analogy, and Matrix        */}
                   {/* ======================================================== */}
-                  {formData.nv_sub_type !== "odd_one_out" && (
+                  {formData.nv_sub_type !== "odd_one_out" && formData.nv_sub_type !== "classification" && (
                     <div className="space-y-2 bg-white p-3.5 rounded-xl border border-orange-200">
                       <div className="flex items-center justify-between">
                         <label className="text-[11px] font-bold text-slate-700 uppercase block">
                           {formData.nv_sub_type === "series" && "Candidate Choices (Select The Correct Shape Replacing Next [ ? ])"}
                           {formData.nv_sub_type === "analogy" && "Candidate Choices (Select The Shape Replacing Figure D [ ? ] in Pair 2)"}
                           {formData.nv_sub_type === "matrix" && "Candidate Choices (Select The Shape Replacing Missing Matrix Cell [ ? ])"}
+                          {!["series", "analogy", "matrix"].includes(formData.nv_sub_type) && "Candidate Choices (Select The Correct Solution Shape)"}
                         </label>
                         <span className="text-[10px] text-slate-400">Radio button marks the correct answer</span>
                       </div>
@@ -3943,29 +4276,51 @@ export default function QuestionBankManager({
                       <span>Verbal Reasoning Sub-Type:</span>
                     </div>
 
-                    <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-teal-200 text-xs font-bold">
-                      {[
-                        { id: "analogy" as const, label: "Analogy (تشبیہ)", icon: "🔄" },
-                        { id: "series" as const, label: "Series (تسلسل)", icon: "🔢" },
-                        { id: "odd_one_out" as const, label: "Odd One Out (غیر متعلق لفظ)", icon: "⭐" },
-                        { id: "coding" as const, label: "Coding & Decoding (کوڈنگ)", icon: "🔐" },
-                        { id: "blood_relations" as const, label: "Blood Relations (رشتے و استدلال)", icon: "👥" },
-                      ].map((st) => (
-                        <button
-                          key={st.id}
-                          type="button"
-                          onClick={() => switchVerbalSubType(st.id)}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 ${
-                            formData.vr_sub_type === st.id
-                              ? "bg-teal-600 text-white shadow-2xs"
-                              : "text-slate-600 hover:bg-slate-50"
-                          }`}
-                        >
-                          <span>{st.icon}</span>
-                          <span>{st.label}</span>
-                        </button>
-                      ))}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <select
+                        value={formData.vr_sub_type}
+                        onChange={(e) => switchVerbalSubType(e.target.value)}
+                        className="px-3 py-1.5 bg-white border border-teal-300 rounded-xl text-xs font-bold text-teal-950 focus:ring-2 focus:ring-teal-500/20 focus:outline-none cursor-pointer"
+                      >
+                        {activeVerbalSubtypes.map((st) => (
+                          <option key={st.code} value={st.code}>
+                            {st.icon} {st.title} ({st.title_ur}) {!st.is_system ? "⭐ Custom" : ""}
+                          </option>
+                        ))}
+                      </select>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSubtypeManagerInitialTab("verbal_reasoning");
+                          setIsSubtypeManagerOpen(true);
+                        }}
+                        className="px-2.5 py-1.5 text-xs font-bold text-teal-800 bg-white hover:bg-teal-100 border border-teal-300 rounded-xl transition flex items-center gap-1 cursor-pointer shrink-0 shadow-2xs"
+                        title="Manage / Add Dynamic Verbal Reasoning Sub-Types"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Manage Subtypes</span>
+                      </button>
                     </div>
+                  </div>
+
+                  {/* Quick Subtype Pills for Verbal */}
+                  <div className="flex items-center gap-1 overflow-x-auto py-0.5">
+                    {activeVerbalSubtypes.slice(0, 6).map((st) => (
+                      <button
+                        key={st.code}
+                        type="button"
+                        onClick={() => switchVerbalSubType(st.code)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 shrink-0 ${
+                          formData.vr_sub_type === st.code
+                            ? "bg-teal-600 text-white shadow-2xs"
+                            : "bg-white text-slate-600 border border-teal-200 hover:bg-teal-50"
+                        }`}
+                      >
+                        <span>{st.icon}</span>
+                        <span>{st.title}</span>
+                      </button>
+                    ))}
                   </div>
 
                   {/* Contextual Quick Demos per Subtype */}
@@ -4589,6 +4944,36 @@ export default function QuestionBankManager({
                     </div>
                   )}
 
+                  {/* General / Dynamic Subtype Card for other Verbal Reasoning categories */}
+                  {!["analogy", "series", "odd_one_out", "classification", "coding", "blood_relations"].includes(formData.vr_sub_type) && (
+                    <div className="space-y-2 bg-white p-4 rounded-2xl border border-teal-200/90 shadow-2xs">
+                      {(() => {
+                        const meta = getSubtypeMeta(formData.vr_sub_type, "verbal_reasoning");
+                        return (
+                          <>
+                            <div className="flex items-center gap-2">
+                              <span className="w-8 h-8 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center font-black text-sm shrink-0">
+                                {meta.icon}
+                              </span>
+                              <div>
+                                <h5 className="text-xs font-bold text-teal-950 uppercase tracking-wide flex items-center gap-2">
+                                  <span>{meta.title}</span>
+                                  <span className="font-urdu font-normal text-teal-700">({meta.title_ur})</span>
+                                </h5>
+                                <p className="text-[11px] text-slate-500">
+                                  {meta.description}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="text-[11px] text-teal-900 bg-teal-50/70 p-2.5 rounded-xl border border-teal-200/70">
+                              💡 <strong>Guidance:</strong> Write your specific question statement or scenario in the main Question Text above, then configure the candidate choices below.
+                            </div>
+                          </>
+                        );
+                      })()}
+                    </div>
+                  )}
+
                   {/* ======================================================== */}
                   {/* CANDIDATE CHOICES: For Analogy, Series, Coding, Logic     */}
                   {/* ======================================================== */}
@@ -5090,7 +5475,35 @@ export default function QuestionBankManager({
         courses={courses}
         onImportSuccess={refreshQuestions}
         defaultType={selectedType}
+        onOpenSlicer={() => setIsSlicerModalOpen(true)}
       />
+
+      {/* Non-Verbal Image Slicer & Enhancer Modal */}
+      <NonVerbalSlicerModal
+        isOpen={isSlicerModalOpen}
+        onClose={() => setIsSlicerModalOpen(false)}
+        courses={courses}
+        initialCourseId={selectedCourse && selectedCourse !== "all" ? selectedCourse : undefined}
+        onImportSuccess={refreshQuestions}
+        onApplyToManualEditor={handleApplySlicedQuestion}
+      />
+
+      {/* Dynamic Question Subtypes Manager Modal */}
+      <SubtypeManagerModal
+        isOpen={isSubtypeManagerOpen}
+        onClose={() => setIsSubtypeManagerOpen(false)}
+        initialParentType={subtypeManagerInitialTab}
+        onSubtypesUpdated={loadDynamicSubtypes}
+      />
+
+      {/* Live CBT Exam Preview Modal */}
+      {previewExamQuestion && (
+        <QuestionLiveExamPreviewModal
+          question={previewExamQuestion}
+          courses={courses}
+          onClose={() => setPreviewExamQuestion(null)}
+        />
+      )}
 
       {/* Floating Themed Action Toast */}
       {actionNotice && (

@@ -1102,3 +1102,81 @@ export function parseQuestionBankExcel(
 
   return parsedList;
 }
+
+export interface NonVerbalExportRow {
+  courseCode: string;
+  topic: string;
+  difficulty: "easy" | "medium" | "hard";
+  marks: number;
+  questionStatement: string;
+  subType: "series" | "analogy" | "matrix" | "odd_one_out" | string;
+  problemFigures: string[];
+  targetSlot?: number;
+  options: Array<{ label: string; url: string }>;
+  correctOption: string; // e.g. "A" or "1"
+  explanation: string;
+  tags: string;
+}
+
+export function exportNonVerbalQuestionsToExcel(rows: NonVerbalExportRow[]): XLSX.WorkBook {
+  const wb = XLSX.utils.book_new();
+  const headers = [
+    "Course Code",
+    "Topic",
+    "Difficulty",
+    "Marks",
+    "Question Statement",
+    "Sub Type (series / analogy / matrix / odd_one_out)",
+    "Problem Figure 1 (Shape Key or URL)",
+    "Problem Figure 2 (Shape Key or URL)",
+    "Problem Figure 3 (Shape Key or URL)",
+    "Problem Figure 4 (Shape Key or URL)",
+    "Problem Figure 5 (Shape Key or URL)",
+    "Target Slot (?) Placeholder",
+    "Option A (Shape Key or URL)",
+    "Option B (Shape Key or URL)",
+    "Option C (Shape Key or URL)",
+    "Option D (Shape Key or URL)",
+    "Option E (Shape Key or URL)",
+    "Correct Option (A-D or 1-4)",
+    "Explanation",
+    "Tags"
+  ];
+
+  const sheetData: any[] = rows.map(r => {
+    const targetSlotText =
+      typeof r.targetSlot === "number" && r.targetSlot >= 0
+        ? `Slot ${r.targetSlot + 1} (?)`
+        : "[?] Next Missing Shape (Solved by Option A-D)";
+
+    const rowObj: any = {
+      "Course Code": r.courseCode,
+      "Topic": r.topic,
+      "Difficulty": r.difficulty,
+      "Marks": r.marks,
+      "Question Statement": r.questionStatement,
+      "Sub Type (series / analogy / matrix / odd_one_out)": r.subType,
+      "Target Slot (?) Placeholder": targetSlotText,
+      "Correct Option (A-D or 1-4)": r.correctOption,
+      "Explanation": r.explanation,
+      "Tags": r.tags
+    };
+
+    for (let i = 0; i < 5; i++) {
+      rowObj[`Problem Figure ${i + 1} (Shape Key or URL)`] = r.problemFigures[i] || "";
+    }
+
+    const optLabels = ["A", "B", "C", "D", "E"];
+    for (let i = 0; i < optLabels.length; i++) {
+      const opt = r.options.find(o => o.label.toUpperCase() === optLabels[i]);
+      rowObj[`Option ${optLabels[i]} (Shape Key or URL)`] = opt ? opt.url : "";
+    }
+
+    return rowObj;
+  });
+
+  const ws = XLSX.utils.json_to_sheet(sheetData, { header: headers });
+  XLSX.utils.book_append_sheet(wb, ws, "Non-Verbal Import Sheet");
+  return wb;
+}
+
