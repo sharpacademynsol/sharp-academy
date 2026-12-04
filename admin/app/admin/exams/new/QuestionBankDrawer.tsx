@@ -27,6 +27,12 @@ import { Question, QuestionType, createDefaultQuestion } from "./ExamEditor";
 import { VERBAL_SUBTYPES } from "./verbalReasoningData";
 import { NON_VERBAL_SUBTYPES } from "./nonVerbalShapes";
 
+import {
+  BUILTIN_NON_VERBAL_SUBTYPES,
+  BUILTIN_VERBAL_SUBTYPES,
+  QuestionSubtype
+} from "@/lib/dynamicSubtypes";
+
 interface Course {
   id: number;
   title: string;
@@ -191,18 +197,33 @@ export default function QuestionBankDrawer({
   const [selectedIds, setSelectedIds] = useState<Record<number, boolean>>({});
   
   // Filter States
-  const [filterCourse, setFilterCourse] = useState<string>(currentCourseId || "all");
+  const [filterSubject, setFilterSubject] = useState<string>("all");
+  const [filterChapter, setFilterChapter] = useState<string>("all");
   const [filterType, setFilterType] = useState<string>("all");
   const [filterSubType, setFilterSubType] = useState<string>("all");
   const [filterDifficulty, setFilterDifficulty] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [subjects, setSubjects] = useState<Array<{ id: number; name: string; code: string; chapters: Array<{ id: number; title: string }> }>>([]);
+  const [dynamicSubtypes, setDynamicSubtypes] = useState<QuestionSubtype[]>([]);
 
-  // Sync filterCourse when currentCourseId changes
   useEffect(() => {
-    if (currentCourseId) {
-      setFilterCourse(currentCourseId);
-    }
-  }, [currentCourseId]);
+    if (!isOpen) return;
+    fetch("/api/admin/subjects")
+      .then(r => r.json())
+      .then((d: any) => { if (d?.subjects) setSubjects(d.subjects); })
+      .catch(() => {});
+    fetch("/api/admin/question-subtypes")
+      .then(r => r.json())
+      .then((d: any) => { if (d?.subtypes) setDynamicSubtypes(d.subtypes); })
+      .catch(() => {});
+  }, [isOpen]);
+
+  const activeVerbalSubtypes = dynamicSubtypes.filter(s => s.parent_type === "verbal_reasoning").length > 0
+    ? dynamicSubtypes.filter(s => s.parent_type === "verbal_reasoning")
+    : BUILTIN_VERBAL_SUBTYPES;
+  const activeNonVerbalSubtypes = dynamicSubtypes.filter(s => s.parent_type === "non_verbal").length > 0
+    ? dynamicSubtypes.filter(s => s.parent_type === "non_verbal")
+    : BUILTIN_NON_VERBAL_SUBTYPES;
 
   // Fetch Questions from API
   useEffect(() => {
@@ -212,7 +233,11 @@ export default function QuestionBankDrawer({
       setIsLoading(true);
       try {
         const params = new URLSearchParams();
-        if (filterCourse && filterCourse !== "all") params.set("course_id", filterCourse);
+        const isIntel = filterType === "verbal_reasoning" || filterType === "non_verbal";
+        if (!isIntel) {
+          if (filterSubject && filterSubject !== "all") params.set("subject_id", filterSubject);
+          if (filterChapter && filterChapter !== "all") params.set("chapter_id", filterChapter);
+        }
         if (filterType && filterType !== "all") params.set("type", filterType);
         if (filterSubType && filterSubType !== "all") params.set("sub_type", filterSubType);
         if (filterDifficulty && filterDifficulty !== "all") params.set("difficulty", filterDifficulty);
@@ -231,7 +256,7 @@ export default function QuestionBankDrawer({
 
     const timer = setTimeout(loadBank, 200);
     return () => clearTimeout(timer);
-  }, [isOpen, filterCourse, filterType, filterSubType, filterDifficulty, searchQuery]);
+  }, [isOpen, filterSubject, filterChapter, filterType, filterSubType, filterDifficulty, searchQuery]);
 
   // Toggle selection
   const toggleSelect = (id: number) => {
@@ -317,19 +342,40 @@ export default function QuestionBankDrawer({
               )}
             </div>
 
-            {/* Course Filter */}
-            <div className="w-full sm:w-56">
-              <select
-                value={filterCourse}
-                onChange={(e) => setFilterCourse(e.target.value)}
-                className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-              >
-                <option value="all">All Courses</option>
-                {courses.map(c => (
-                  <option key={c.id} value={String(c.id)}>{c.code} - {c.title}</option>
-                ))}
-              </select>
-            </div>
+            {/* Subject & Chapter Filter (hidden for isolated Intelligence types) */}
+            {filterType !== "verbal_reasoning" && filterType !== "non_verbal" && (
+              <>
+                <div className="w-full sm:w-44">
+                  <select
+                    value={filterSubject}
+                    onChange={(e) => {
+                      setFilterSubject(e.target.value);
+                      setFilterChapter("all");
+                    }}
+                    className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                  >
+                    <option value="all">All Subjects</option>
+                    {subjects.map(s => (
+                      <option key={s.id} value={String(s.id)}>{s.code} - {s.name}</option>
+                    ))}
+                  </select>
+                </div>
+                {filterSubject !== "all" && (
+                  <div className="w-full sm:w-44">
+                    <select
+                      value={filterChapter}
+                      onChange={(e) => setFilterChapter(e.target.value)}
+                      className="w-full px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    >
+                      <option value="all">All Chapters</option>
+                      {(subjects.find(s => String(s.id) === filterSubject)?.chapters || []).map(ch => (
+                        <option key={ch.id} value={String(ch.id)}>{ch.title}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </>
+            )}
 
             {/* Difficulty Filter */}
             <div className="w-full sm:w-36">
@@ -412,20 +458,19 @@ export default function QuestionBankDrawer({
               >
                 All Verbal Subtypes
               </button>
-              {VERBAL_SUBTYPES.map(sub => {
-                const isSubSelected = filterSubType === sub.id;
+              {activeVerbalSubtypes.map(sub => {
+                const isSubSelected = filterSubType === sub.code;
                 return (
                   <button
-                    key={sub.id}
-                    onClick={() => setFilterSubType(sub.id)}
+                    key={sub.code}
+                    onClick={() => setFilterSubType(sub.code)}
                     className={`px-2.5 py-0.5 rounded-lg text-[11px] font-semibold transition shrink-0 flex items-center gap-1 ${
                       isSubSelected
                         ? "bg-teal-600 text-white shadow-2xs"
                         : "bg-white text-slate-700 hover:bg-teal-50 border border-teal-200/80"
                     }`}
                   >
-                    <span>{sub.icon}</span>
-                    <span>{sub.label}</span>
+                    <span>{sub.title || sub.label}</span>
                   </button>
                 );
               })}
@@ -447,20 +492,19 @@ export default function QuestionBankDrawer({
               >
                 All Non-Verbal Subtypes
               </button>
-              {NON_VERBAL_SUBTYPES.map(sub => {
-                const isSubSelected = filterSubType === sub.id;
+              {activeNonVerbalSubtypes.map(sub => {
+                const isSubSelected = filterSubType === sub.code;
                 return (
                   <button
-                    key={sub.id}
-                    onClick={() => setFilterSubType(sub.id)}
+                    key={sub.code}
+                    onClick={() => setFilterSubType(sub.code)}
                     className={`px-2.5 py-0.5 rounded-lg text-[11px] font-semibold transition shrink-0 flex items-center gap-1 ${
                       isSubSelected
                         ? "bg-orange-600 text-white shadow-2xs"
                         : "bg-white text-slate-700 hover:bg-orange-50 border border-orange-200/80"
                     }`}
                   >
-                    <span>{sub.icon}</span>
-                    <span>{sub.label}</span>
+                    <span>{sub.title || sub.label}</span>
                   </button>
                 );
               })}

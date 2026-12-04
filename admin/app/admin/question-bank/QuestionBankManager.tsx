@@ -40,8 +40,51 @@ import {
   ChevronRight,
   Calculator,
   Scissors,
-  FolderTree
+  FolderTree,
+  Users,
+  Calendar,
+  Compass,
+  Shapes,
+  Award,
+  Activity,
+  Binary,
+  LayoutGrid,
+  FlipHorizontal,
+  Puzzle,
+  ListOrdered,
+  Shuffle,
+  Lightbulb
 } from "lucide-react";
+
+function renderSubtypeIcon(iconName?: string, className: string = "w-3.5 h-3.5") {
+  switch (iconName) {
+    case "ArrowRightLeft": return <ArrowRightLeft className={className} />;
+    case "Filter": return <Filter className={className} />;
+    case "Hash": return <Hash className={className} />;
+    case "BookOpen": return <BookOpen className={className} />;
+    case "Layers": return <Layers className={className} />;
+    case "FlipHorizontal": return <FlipHorizontal className={className} />;
+    case "Search": return <Search className={className} />;
+    case "FileText": return <FileText className={className} />;
+    case "Puzzle": return <Puzzle className={className} />;
+    case "CheckSquare": return <CheckSquare className={className} />;
+    case "Shuffle": return <Shuffle className={className} />;
+    case "ListOrdered": return <ListOrdered className={className} />;
+    case "Lightbulb": return <Lightbulb className={className} />;
+    case "Users": return <Users className={className} />;
+    case "Calendar": return <Calendar className={className} />;
+    case "Compass": return <Compass className={className} />;
+    case "Calculator": return <Calculator className={className} />;
+    case "HelpCircle": return <HelpCircle className={className} />;
+    case "Shapes": return <Shapes className={className} />;
+    case "Award": return <Award className={className} />;
+    case "Activity": return <Activity className={className} />;
+    case "Binary": return <Binary className={className} />;
+    case "LayoutGrid": return <LayoutGrid className={className} />;
+    case "Sparkles": return <Sparkles className={className} />;
+    default: return <BrainCircuit className={className} />;
+  }
+}
 
 import { formatMarkdownPreview } from "@/lib/renderMath";
 import { 
@@ -65,6 +108,7 @@ import SubtypeManagerModal from "./SubtypeManagerModal";
 import { QuestionLiveExamPreviewModal } from "./QuestionLiveExamPreviewModal";
 import {
   QuestionSubtype,
+  QuestionDirectionGroup,
   BUILTIN_NON_VERBAL_SUBTYPES,
   BUILTIN_VERBAL_SUBTYPES,
   getSubtypeMeta
@@ -76,19 +120,46 @@ interface Course {
   code: string;
 }
 
+interface ChapterItem {
+  id: number;
+  subject_id: number;
+  chapter_number: number;
+  title: string;
+  summary?: string;
+  question_count?: number;
+}
+
+interface SubjectItem {
+  id: number;
+  name: string;
+  code: string;
+  description?: string;
+  color?: string;
+  question_count?: number;
+  chapters: ChapterItem[];
+}
+
 interface QuestionBankItem {
   id: number;
-  course_id: number;
+  course_id?: number | null;
   course_title?: string;
   course_code?: string;
+  subject_id?: number | null;
+  subject_name?: string;
+  subject_code?: string;
+  chapter_id?: number | null;
+  chapter_number?: number;
+  chapter_title?: string;
   topic?: string;
   difficulty: "easy" | "medium" | "hard";
   question_text: string;
+  question_text_ur?: string | null;
   question_type: string;
   marks: number;
   options_json: string;
   correct_answer: string;
   explanation?: string;
+  explanation_ur?: string | null;
   image_url?: string | null;
   tags?: string;
   usage_count: number;
@@ -101,10 +172,20 @@ interface Stats {
   medium_count: number;
   hard_count: number;
   mcq_count: number;
+  multi_select_count?: number;
+  true_false_count?: number;
+  column_mapping_count?: number;
+  short_answer_count?: number;
+  long_answer_count?: number;
   non_verbal_count: number;
   verbal_count?: number;
+  verbal_reasoning_count?: number;
   blank_count: number;
+  fill_blank_count?: number;
   num_count: number;
+  numerical_count?: number;
+  academic_count?: number;
+  intelligence_count?: number;
   total_usages: number;
 }
 
@@ -135,27 +216,57 @@ export function getQuestionSubType(q: QuestionBankItem): string | null {
   }
 }
 
+export function getQuestionGroupCode(q: QuestionBankItem): string | null {
+  if (q.question_type !== "verbal_reasoning" && q.question_type !== "non_verbal") {
+    return null;
+  }
+  try {
+    if (!q.options_json) return null;
+    const parsed = typeof q.options_json === "string" ? JSON.parse(q.options_json) : q.options_json;
+    if (parsed?.group_code) return String(parsed.group_code);
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export default function QuestionBankManager({
   courses,
+  subjects = [],
   stats,
   initialQuestions
 }: {
   courses: Course[];
+  subjects?: SubjectItem[];
   stats: Stats;
   initialQuestions: QuestionBankItem[];
 }) {
   const [questions, setQuestions] = useState<QuestionBankItem[]>(initialQuestions);
+  const [bankMode, setBankMode] = useState<"academic" | "intelligence">("intelligence");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCourse, setSelectedCourse] = useState<string>("");
+  const [selectedSubject, setSelectedSubject] = useState<string>("");
+  const [selectedChapter, setSelectedChapter] = useState<string>("");
   const [selectedType, setSelectedType] = useState<string>("");
   const [selectedSubType, setSelectedSubType] = useState<string>("");
+  const [selectedGroupCode, setSelectedGroupCode] = useState<string>("");
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>("");
+
+  // Chapters available for the currently selected Subject filter
+  const filterChapters = useMemo(() => {
+    if (!selectedSubject || selectedSubject === "all") return [];
+    const subj = subjects.find((s) => String(s.id) === selectedSubject);
+    return subj?.chapters || [];
+  }, [selectedSubject, subjects]);
 
   // Determine if any filter or search query is currently active
   const hasActiveFilter = Boolean(
+    (selectedSubject && selectedSubject !== "") ||
+    (selectedChapter && selectedChapter !== "") ||
     (selectedCourse && selectedCourse !== "") ||
     (selectedType && selectedType !== "") ||
     (selectedSubType && selectedSubType !== "") ||
+    (selectedGroupCode && selectedGroupCode !== "") ||
     (selectedDifficulty && selectedDifficulty !== "") ||
     searchQuery.trim()
   );
@@ -167,6 +278,7 @@ export default function QuestionBankManager({
   const [isSubtypeManagerOpen, setIsSubtypeManagerOpen] = useState(false);
   const [subtypeManagerInitialTab, setSubtypeManagerInitialTab] = useState<"non_verbal" | "verbal_reasoning">("non_verbal");
   const [dynamicSubtypes, setDynamicSubtypes] = useState<QuestionSubtype[]>([]);
+  const [directionGroups, setDirectionGroups] = useState<QuestionDirectionGroup[]>([]);
   const [editingQuestion, setEditingQuestion] = useState<QuestionBankItem | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -182,8 +294,21 @@ export default function QuestionBankManager({
     }
   };
 
+  const loadDirectionGroups = async () => {
+    try {
+      const res = await fetch("/api/admin/question-groups");
+      if (res.ok) {
+        const data = (await res.json()) as any;
+        setDirectionGroups(data.groups || []);
+      }
+    } catch (e) {
+      console.warn("[Load Direction Groups]", e);
+    }
+  };
+
   useEffect(() => {
     loadDynamicSubtypes();
+    loadDirectionGroups();
   }, []);
 
   // Apply sliced question directly into manual drawer
@@ -282,19 +407,11 @@ export default function QuestionBankManager({
   // Reset pagination on filter change
   useEffect(() => {
     setCurrentPage(1);
-  }, [selectedCourse, selectedType, selectedSubType, selectedDifficulty, searchQuery]);
+  }, [bankMode, selectedSubject, selectedChapter, selectedCourse, selectedType, selectedSubType, selectedDifficulty, searchQuery]);
 
   // Fetch questions on-demand from API based on active filter selections
   const fetchQuestions = async () => {
-    const hasFilter = Boolean(
-      (selectedCourse && selectedCourse !== "") ||
-      (selectedType && selectedType !== "") ||
-      (selectedSubType && selectedSubType !== "") ||
-      (selectedDifficulty && selectedDifficulty !== "") ||
-      searchQuery.trim()
-    );
-
-    if (!hasFilter) {
+    if (!hasActiveFilter) {
       setQuestions([]);
       setIsDataLoading(false);
       return;
@@ -303,9 +420,15 @@ export default function QuestionBankManager({
     setIsDataLoading(true);
     try {
       const params = new URLSearchParams();
+      params.set("bank_mode", bankMode);
+      if (bankMode === "academic") {
+        if (selectedSubject && selectedSubject !== "all") params.set("subject_id", selectedSubject);
+        if (selectedChapter && selectedChapter !== "all") params.set("chapter_id", selectedChapter);
+      }
       if (selectedCourse && selectedCourse !== "all") params.set("course_id", selectedCourse);
       if (selectedType && selectedType !== "all") params.set("type", selectedType);
       if (selectedSubType && selectedSubType !== "all") params.set("sub_type", selectedSubType);
+      if (selectedGroupCode && selectedGroupCode !== "all") params.set("group_code", selectedGroupCode);
       if (selectedDifficulty && selectedDifficulty !== "all") params.set("difficulty", selectedDifficulty);
       if (searchQuery.trim()) params.set("search", searchQuery.trim());
       params.set("limit", "all");
@@ -336,7 +459,7 @@ export default function QuestionBankManager({
     }, searchQuery.trim() ? 300 : 0);
 
     return () => clearTimeout(timer);
-  }, [selectedCourse, selectedType, selectedSubType, selectedDifficulty, searchQuery]);
+  }, [bankMode, selectedSubject, selectedChapter, selectedCourse, selectedType, selectedSubType, selectedGroupCode, selectedDifficulty, searchQuery]);
 
   // Refresh Question Bank list
   const refreshQuestions = async () => {
@@ -351,13 +474,17 @@ export default function QuestionBankManager({
 
   // Comprehensive Form State for ALL Question Types
   const [formData, setFormData] = useState({
-    course_id: courses[0]?.id ? String(courses[0].id) : "1",
+    course_id: "",
+    subject_id: subjects[0]?.id ? String(subjects[0].id) : "",
+    chapter_id: subjects[0]?.chapters?.[0]?.id ? String(subjects[0].chapters[0].id) : "",
     topic: "General",
     difficulty: "medium" as "easy" | "medium" | "hard",
     question_type: "mcq",
     marks: 10,
     question_text: "",
+    question_text_ur: "",
     explanation: "",
+    explanation_ur: "",
     tags: "",
 
     // MCQ
@@ -404,6 +531,7 @@ export default function QuestionBankManager({
 
     // Non-Verbal
     nv_sub_type: "series" as string,
+    nv_group_code: "" as string,
     nv_matrix_grid: "2x2" as "2x2" | "3x3",
     nv_problem_images: [
       getShapeSvg("quad_tr"),
@@ -420,6 +548,7 @@ export default function QuestionBankManager({
 
     // Verbal Reasoning
     vr_sub_type: "analogy" as string,
+    vr_group_code: "" as string,
     vr_pair1_left: "Doctor",
     vr_pair1_right: "Hospital",
     vr_pair2_left: "Teacher",
@@ -621,7 +750,15 @@ export default function QuestionBankManager({
   const filteredQuestions = useMemo(() => {
     if (!hasActiveFilter) return [];
     return questions.filter((q) => {
-      if (selectedCourse && selectedCourse !== "all" && String(q.course_id) !== selectedCourse) return false;
+      const isIntel = q.question_type === "verbal_reasoning" || q.question_type === "non_verbal";
+      if (bankMode === "academic" && isIntel) return false;
+      if (bankMode === "intelligence" && !isIntel) return false;
+
+      if (bankMode === "academic") {
+        if (selectedSubject && selectedSubject !== "all" && String(q.subject_id || "") !== selectedSubject) return false;
+        if (selectedChapter && selectedChapter !== "all" && String(q.chapter_id || "") !== selectedChapter) return false;
+      }
+      if (selectedCourse && selectedCourse !== "all" && String(q.course_id || "") !== selectedCourse) return false;
       if (selectedType && selectedType !== "all" && q.question_type !== selectedType) return false;
       if (selectedDifficulty && selectedDifficulty !== "all" && q.difficulty !== selectedDifficulty) return false;
 
@@ -631,18 +768,26 @@ export default function QuestionBankManager({
         if (sub !== selectedSubType) return false;
       }
 
+      // Direction Group Filter
+      if (selectedGroupCode && selectedGroupCode !== "all") {
+        const grp = getQuestionGroupCode(q);
+        if (grp !== selectedGroupCode) return false;
+      }
+
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase();
         const textMatch = q.question_text?.toLowerCase().includes(query);
         const topicMatch = q.topic?.toLowerCase().includes(query);
         const tagMatch = q.tags?.toLowerCase().includes(query);
         const codeMatch = q.course_code?.toLowerCase().includes(query);
-        if (!textMatch && !topicMatch && !tagMatch && !codeMatch) return false;
+        const subjMatch = q.subject_name?.toLowerCase().includes(query);
+        const chapMatch = q.chapter_title?.toLowerCase().includes(query);
+        if (!textMatch && !topicMatch && !tagMatch && !codeMatch && !subjMatch && !chapMatch) return false;
       }
 
       return true;
     });
-  }, [questions, selectedCourse, selectedType, selectedSubType, selectedDifficulty, searchQuery, hasActiveFilter]);
+  }, [questions, bankMode, selectedSubject, selectedChapter, selectedCourse, selectedType, selectedSubType, selectedGroupCode, selectedDifficulty, searchQuery, hasActiveFilter]);
 
   // Lateral Paginated Windowing for High-Performance Rendering
   const totalPages = Math.max(1, Math.ceil(filteredQuestions.length / pageSize));
@@ -673,37 +818,27 @@ export default function QuestionBankManager({
     }));
   }, [dynamicSubtypes]);
 
-  // Subtype counts for Verbal Reasoning (dynamically respecting Course & Difficulty filters)
+  // Subtype counts for Verbal Reasoning (always reflects full DB counts from dynamicSubtypes)
   const verbalSubCounts = useMemo(() => {
     const counts: Record<string, number> = { all: 0 };
-    activeVerbalSubtypes.forEach(s => { counts[s.code] = 0; });
-    questions.forEach(q => {
-      if (q.question_type === "verbal_reasoning") {
-        if (selectedCourse !== "all" && String(q.course_id) !== selectedCourse) return;
-        if (selectedDifficulty !== "all" && q.difficulty !== selectedDifficulty) return;
-        counts.all++;
-        const sub = getQuestionSubType(q) || "analogy_tests";
-        counts[sub] = (counts[sub] || 0) + 1;
-      }
+    activeVerbalSubtypes.forEach(s => {
+      const c = Number(s.question_count) || 0;
+      counts[s.code] = c;
+      counts.all += c;
     });
     return counts;
-  }, [questions, selectedCourse, selectedDifficulty, activeVerbalSubtypes]);
+  }, [activeVerbalSubtypes]);
 
-  // Subtype counts for Non-Verbal (dynamically respecting Course & Difficulty filters)
+  // Subtype counts for Non-Verbal (always reflects full DB counts from dynamicSubtypes)
   const nonVerbalSubCounts = useMemo(() => {
     const counts: Record<string, number> = { all: 0 };
-    activeNonVerbalSubtypes.forEach(s => { counts[s.code] = 0; });
-    questions.forEach(q => {
-      if (q.question_type === "non_verbal") {
-        if (selectedCourse !== "all" && String(q.course_id) !== selectedCourse) return;
-        if (selectedDifficulty !== "all" && q.difficulty !== selectedDifficulty) return;
-        counts.all++;
-        const sub = getQuestionSubType(q) || "completion_of_series";
-        counts[sub] = (counts[sub] || 0) + 1;
-      }
+    activeNonVerbalSubtypes.forEach(s => {
+      const c = Number(s.question_count) || 0;
+      counts[s.code] = c;
+      counts.all += c;
     });
     return counts;
-  }, [questions, selectedCourse, selectedDifficulty, activeNonVerbalSubtypes]);
+  }, [activeNonVerbalSubtypes]);
 
   // Open modal for Create (with initial question type and subtype matching filter)
   const handleOpenCreate = (initialType: string = "mcq", initialSubType?: string) => {
@@ -888,14 +1023,26 @@ export default function QuestionBankManager({
       }
     }
 
+    const defaultSubjId = selectedSubject && selectedSubject !== "all"
+      ? selectedSubject
+      : subjects[0]?.id ? String(subjects[0].id) : "";
+    const defaultSubj = subjects.find((s) => String(s.id) === defaultSubjId);
+    const defaultChapId = selectedChapter && selectedChapter !== "all"
+      ? selectedChapter
+      : defaultSubj?.chapters?.[0]?.id ? String(defaultSubj.chapters[0].id) : "";
+
     setFormData({
-      course_id: courses[0]?.id ? String(courses[0].id) : "1",
+      course_id: "",
+      subject_id: defaultSubjId,
+      chapter_id: defaultChapId,
       topic: defaultTopic,
       difficulty: "medium",
       question_type: initialType,
       marks: 10,
       question_text: defaultStatement,
+      question_text_ur: "",
       explanation: "",
+      explanation_ur: "",
       tags: `${initialType}, general`,
 
       options: [
@@ -931,6 +1078,7 @@ export default function QuestionBankManager({
       long_min_words: 50,
 
       nv_sub_type: nvSubType,
+      nv_group_code: "",
       nv_matrix_grid: nvMatrixGrid,
       nv_problem_images: nvProblemImages,
       nv_options: nvOptions,
@@ -938,6 +1086,7 @@ export default function QuestionBankManager({
 
       // Verbal Reasoning
       vr_sub_type: vrSubType,
+      vr_group_code: selectedGroupCode && selectedGroupCode !== "all" ? selectedGroupCode : "",
       vr_pair1_left: "Doctor",
       vr_pair1_right: "Hospital",
       vr_pair2_left: "Teacher",
@@ -1048,13 +1197,17 @@ export default function QuestionBankManager({
     const nvCorrect = q.correct_answer || "1";
 
     setFormData({
-      course_id: String(q.course_id),
+      course_id: q.course_id ? String(q.course_id) : "",
+      subject_id: q.subject_id ? String(q.subject_id) : (subjects[0]?.id ? String(subjects[0].id) : ""),
+      chapter_id: q.chapter_id ? String(q.chapter_id) : "",
       topic: q.topic || "General",
       difficulty: q.difficulty || "medium",
       question_type: qType,
       marks: q.marks || 10,
       question_text: q.question_text || "",
+      question_text_ur: q.question_text_ur || "",
       explanation: q.explanation || "",
+      explanation_ur: q.explanation_ur || "",
       tags: q.tags || "",
 
       options,
@@ -1080,6 +1233,7 @@ export default function QuestionBankManager({
       long_min_words: longMin,
 
       nv_sub_type: nvSubType,
+      nv_group_code: parsedOpts?.group_code || "",
       nv_matrix_grid: nvMatrixGrid,
       nv_problem_images: nvProblemImages,
       nv_options: nvOptions,
@@ -1087,6 +1241,7 @@ export default function QuestionBankManager({
 
       // Verbal Reasoning
       vr_sub_type: (parsedOpts?.sub_type || "analogy") as VerbalReasoningSubType,
+      vr_group_code: parsedOpts?.group_code || "",
       vr_pair1_left: parsedOpts?.pair1_left || "Doctor",
       vr_pair1_right: parsedOpts?.pair1_right || "Hospital",
       vr_pair2_left: parsedOpts?.pair2_left || "Teacher",
@@ -1482,6 +1637,7 @@ export default function QuestionBankManager({
       } else if (qType === "non_verbal") {
         optionsJson = JSON.stringify({
           sub_type: formData.nv_sub_type,
+          ...(formData.nv_group_code ? { group_code: formData.nv_group_code } : {}),
           problem_images: formData.nv_problem_images,
           target_placeholder: "?",
           options: formData.nv_options,
@@ -1491,6 +1647,7 @@ export default function QuestionBankManager({
       } else if (qType === "verbal_reasoning") {
         optionsJson = JSON.stringify({
           sub_type: formData.vr_sub_type,
+          ...(formData.vr_group_code ? { group_code: formData.vr_group_code } : {}),
           pair1_left: formData.vr_pair1_left,
           pair1_right: formData.vr_pair1_right,
           pair2_left: formData.vr_pair2_left,
@@ -1514,18 +1671,26 @@ export default function QuestionBankManager({
         correctAnswer = String(formData.vr_correct);
       }
 
+      const isIntelligence = qType === "verbal_reasoning" || qType === "non_verbal";
       const payload = {
-        course_id: Number(formData.course_id),
+        course_id: isIntelligence ? null : (formData.course_id ? Number(formData.course_id) : null),
+        subject_id: isIntelligence ? null : (formData.subject_id ? Number(formData.subject_id) : null),
+        chapter_id: isIntelligence ? null : (formData.chapter_id ? Number(formData.chapter_id) : null),
         topic: formData.topic,
         difficulty: formData.difficulty,
         question_type: qType,
         marks: Number(formData.marks) || 10,
         question_text: formData.question_text,
+        question_text_ur: formData.question_text_ur || null,
         options_json: optionsJson,
         correct_answer: correctAnswer,
         explanation: formData.explanation,
+        explanation_ur: formData.explanation_ur || null,
         tags: formData.tags
       };
+
+      const matchedSubject = subjects.find(s => String(s.id) === String(formData.subject_id));
+      const matchedChapter = matchedSubject?.chapters?.find(ch => String(ch.id) === String(formData.chapter_id));
 
       if (editingQuestion) {
         // PUT
@@ -1541,7 +1706,11 @@ export default function QuestionBankManager({
           ...item,
           ...payload,
           course_title: matchedCourse?.title,
-          course_code: matchedCourse?.code
+          course_code: matchedCourse?.code,
+          subject_name: matchedSubject?.name,
+          subject_code: matchedSubject?.code,
+          chapter_title: matchedChapter?.title,
+          chapter_number: matchedChapter?.chapter_number
         } : item));
       } else {
         // POST
@@ -1560,6 +1729,10 @@ export default function QuestionBankManager({
           usage_count: 0,
           course_title: matchedCourse?.title,
           course_code: matchedCourse?.code,
+          subject_name: matchedSubject?.name,
+          subject_code: matchedSubject?.code,
+          chapter_title: matchedChapter?.title,
+          chapter_number: matchedChapter?.chapter_number,
           created_at: new Date().toISOString()
         };
         setQuestions(prev => [newItem, ...prev]);
@@ -1615,13 +1788,13 @@ export default function QuestionBankManager({
                     : "bg-slate-50 border-slate-200/80 text-slate-700"
                 }`}
               >
-                <span className={`w-5 h-5 rounded-full flex items-center justify-center font-bold text-[10px] shrink-0 ${
+                <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
                   isCorrect ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-600"
                 }`}>
                   {opt.id}
                 </span>
                 <div 
-                  className="overflow-x-auto"
+                  className="overflow-x-auto text-sm"
                   dangerouslySetInnerHTML={{ __html: formatMarkdownPreview(opt.text) }} 
                 />
               </div>
@@ -1878,25 +2051,28 @@ export default function QuestionBankManager({
     }
 
     if (q.question_type === "verbal_reasoning") {
-      const subType = optData.sub_type || "analogy";
+      const subType = optData.sub_type || "analogy_tests";
       const options = optData.options || [];
+      const hasVisualStimulus =
+        subType === "analogy" ||
+        subType === "series" ||
+        subType === "odd_one_out" ||
+        subType === "coding" ||
+        Boolean(optData.premise) ||
+        (Array.isArray(optData.clues) && optData.clues.length > 0);
 
       return (
         <div className="mt-3 space-y-3 bg-teal-50/40 p-3.5 rounded-2xl border border-teal-200/80">
-          {/* Subtype Badge & Topic */}
-          <div className="flex items-center justify-between pb-1 border-b border-teal-100">
-            <span className="text-[10px] font-black uppercase text-teal-900 tracking-wider flex items-center gap-1.5">
-              <BrainCircuit className="w-3.5 h-3.5 text-teal-600" />
-              <span>Verbal Reasoning ({subType.toUpperCase()})</span>
-            </span>
-            <span className="text-[10px] font-bold text-teal-700 bg-white px-2 py-0.5 rounded-md border border-teal-200 shadow-2xs">
-              {subType === "analogy" && "Verbal Analogy (تشبیہ)"}
-              {subType === "series" && "Letter & Number Series (تسلسل)"}
-              {subType === "odd_one_out" && "Odd Word Out (غیر متعلق لفظ)"}
-              {subType === "coding" && "Coding & Decoding (کوڈنگ)"}
-              {subType === "blood_relations" && "Blood Relations & Logic (رشتے و استدلال)"}
-            </span>
-          </div>
+          {hasVisualStimulus && (
+            <div className="flex items-center justify-between pb-1 border-b border-teal-100">
+              <span className="text-[10px] font-black uppercase text-teal-900 tracking-wider flex items-center gap-1.5">
+                <BrainCircuit className="w-3.5 h-3.5 text-teal-600" />
+                <span>
+                  {activeVerbalSubtypes.find(s => s.code === subType)?.title || subType.replace(/_/g, " ")}
+                </span>
+              </span>
+            </div>
+          )}
 
           {/* 1. ANALOGY CARD PREVIEW */}
           {subType === "analogy" && (
@@ -2021,23 +2197,23 @@ export default function QuestionBankManager({
           {/* CHOICES GRID */}
           {options.length > 0 && (
             <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
                 Choices (Correct highlighted):
               </span>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                 {options.map((opt: any) => {
                   const isCorrect = String(opt.id) === String(q.correct_answer);
                   return (
                     <div
                       key={opt.id}
-                      className={`p-2 rounded-xl border flex items-center gap-2 text-xs ${
+                      className={`p-2.5 rounded-xl border flex items-center gap-2.5 text-sm ${
                         isCorrect
                           ? "bg-emerald-50 border-emerald-300 text-emerald-900 font-bold ring-2 ring-emerald-500/20"
                           : "bg-white border-slate-200 text-slate-700"
                       }`}
                     >
                       <span
-                        className={`w-5 h-5 rounded-lg text-[10px] font-bold flex items-center justify-center shrink-0 ${
+                        className={`w-6 h-6 rounded-lg text-xs font-bold flex items-center justify-center shrink-0 ${
                           isCorrect ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"
                         }`}
                       >
@@ -2058,17 +2234,17 @@ export default function QuestionBankManager({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* 1. Header & Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
-              <Database className="w-5 h-5" />
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+              <Database className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-2xl font-black text-slate-900 font-heading">Question Bank Asset Library</h1>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 font-heading">Question Bank Asset Library</h1>
+              <p className="text-sm text-slate-500 mt-0.5">
                 Centralized question bank with LaTeX KaTeX notation, non-verbal shapes, and difficulty thresholds.
               </p>
             </div>
@@ -2078,7 +2254,7 @@ export default function QuestionBankManager({
         <div className="flex items-center gap-2.5 flex-wrap">
           <Link
             href="/admin/exams/new"
-            className="text-xs font-bold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200/80 px-4 py-2.5 rounded-xl transition shadow-xs flex items-center gap-1.5 active:scale-95"
+            className="text-sm font-bold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200/80 px-4 py-2.5 rounded-xl transition shadow-xs flex items-center gap-2 active:scale-95"
           >
             <BookOpen className="w-4 h-4 text-blue-600" />
             <span>Create Exam</span>
@@ -2087,7 +2263,7 @@ export default function QuestionBankManager({
       </div>
 
       {/* 2. Key Metrics Cards (Clickable quick filters) */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <button
           onClick={() => {
             setSelectedType(selectedType === "all" ? "" : "all");
@@ -2098,13 +2274,13 @@ export default function QuestionBankManager({
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">Total Bank Questions</span>
-            <Database className="w-4 h-4 text-blue-600" />
+            <span className="text-sm font-bold text-slate-600">Total Bank Questions</span>
+            <Database className="w-5 h-5 text-blue-600" />
           </div>
-          <div className="mt-2 text-2xl font-black text-slate-900 font-heading">
+          <div className="mt-1.5 text-3xl font-black text-slate-900 font-heading">
             {(stats.total || questions.length).toLocaleString()}
           </div>
-          <div className="text-[11px] text-slate-400 mt-1 flex items-center gap-2">
+          <div className="text-xs text-slate-500 mt-1 flex items-center gap-2">
             <span className="text-emerald-600 font-semibold">{(stats.easy_count || 0).toLocaleString()} Easy</span>
             <span>•</span>
             <span className="text-amber-600 font-semibold">{(stats.medium_count || 0).toLocaleString()} Med</span>
@@ -2115,6 +2291,7 @@ export default function QuestionBankManager({
 
         <button
           onClick={() => {
+            setBankMode("academic");
             setSelectedType(selectedType === "mcq" ? "" : "mcq");
             setSelectedSubType("");
           }}
@@ -2123,17 +2300,18 @@ export default function QuestionBankManager({
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">Multiple Choice (MCQ)</span>
-            <CheckCircle2 className="w-4 h-4 text-purple-600" />
+            <span className="text-sm font-bold text-slate-600">Multiple Choice (MCQ)</span>
+            <CheckCircle2 className="w-5 h-5 text-purple-600" />
           </div>
-          <div className="mt-2 text-2xl font-black text-slate-900 font-heading">
+          <div className="mt-1.5 text-3xl font-black text-slate-900 font-heading">
             {(stats.mcq_count ?? questions.filter(q => q.question_type === "mcq").length).toLocaleString()}
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">Single & Multi-Select options</p>
+          <p className="text-xs text-slate-500 mt-1">Academic Subject MCQs</p>
         </button>
 
         <button
           onClick={() => {
+            setBankMode("intelligence");
             setSelectedType(selectedType === "verbal_reasoning" ? "" : "verbal_reasoning");
             setSelectedSubType("");
           }}
@@ -2142,17 +2320,18 @@ export default function QuestionBankManager({
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">Verbal Reasoning</span>
-            <BrainCircuit className="w-4 h-4 text-teal-600" />
+            <span className="text-sm font-bold text-slate-600">Verbal Reasoning</span>
+            <BrainCircuit className="w-5 h-5 text-teal-600" />
           </div>
-          <div className="mt-2 text-2xl font-black text-slate-900 font-heading">
+          <div className="mt-1.5 text-3xl font-black text-slate-900 font-heading">
             {(stats.verbal_count ?? questions.filter(q => q.question_type === "verbal_reasoning").length).toLocaleString()}
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">Analogies, series & coding</p>
+          <p className="text-xs text-slate-500 mt-1">Analogies, series &amp; coding</p>
         </button>
 
         <button
           onClick={() => {
+            setBankMode("intelligence");
             setSelectedType(selectedType === "non_verbal" ? "" : "non_verbal");
             setSelectedSubType("");
           }}
@@ -2161,68 +2340,159 @@ export default function QuestionBankManager({
           }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">Non-Verbal / Intelligence</span>
-            <Layers className="w-4 h-4 text-orange-600" />
+            <span className="text-sm font-bold text-slate-600">Non-Verbal / Intelligence</span>
+            <Layers className="w-5 h-5 text-orange-600" />
           </div>
-          <div className="mt-2 text-2xl font-black text-slate-900 font-heading">
+          <div className="mt-1.5 text-3xl font-black text-slate-900 font-heading">
             {(stats.non_verbal_count ?? questions.filter(q => q.question_type === "non_verbal").length).toLocaleString()}
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">Shape patterns & ISSB series</p>
+          <p className="text-xs text-slate-500 mt-1">Shape patterns &amp; ISSB series</p>
         </button>
 
         <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs col-span-2 lg:col-span-1">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-500">Total Paper Usages</span>
-            <BookOpen className="w-4 h-4 text-emerald-600" />
+            <span className="text-sm font-bold text-slate-600">Total Paper Usages</span>
+            <BookOpen className="w-5 h-5 text-emerald-600" />
           </div>
-          <div className="mt-2 text-2xl font-black text-slate-900 font-heading">
+          <div className="mt-1.5 text-3xl font-black text-slate-900 font-heading">
             {(stats.total_usages ?? questions.reduce((acc, curr) => acc + (curr.usage_count || 0), 0)).toLocaleString()}
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">Times inserted into exams</p>
+          <p className="text-xs text-slate-500 mt-1">Times inserted into exams</p>
         </div>
       </div>
 
-      {/* 3. Search & Multi-Level Filters */}
+      {/* 3. Bank Mode Switcher + Search & Multi-Level Filters */}
       <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs space-y-3">
-        <div className="flex flex-col md:flex-row gap-3">
+        {/* Top-Level Bank Mode Tabs */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+            <button
+              type="button"
+              onClick={() => {
+                setBankMode("academic");
+                setSelectedCourse("");
+                setSelectedSubType("");
+                if (selectedType === "verbal_reasoning" || selectedType === "non_verbal") {
+                  setSelectedType("");
+                }
+              }}
+              className={`px-4 py-2 rounded-lg text-sm font-bold transition flex items-center gap-2 cursor-pointer ${
+                bankMode === "academic"
+                  ? "bg-white text-blue-700 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <BookOpen className="w-4 h-4" />
+              <span>Academic Subjects Bank ({(stats.academic_count ?? 0).toLocaleString()})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setBankMode("intelligence");
+                setSelectedSubject("");
+                setSelectedChapter("");
+                setSelectedCourse("");
+                if (selectedType && !["all", "verbal_reasoning", "non_verbal"].includes(selectedType)) {
+                  setSelectedType("");
+                }
+              }}
+              className={`px-4 py-2 rounded-lg text-sm font-bold transition flex items-center gap-2 cursor-pointer ${
+                bankMode === "intelligence"
+                  ? "bg-white text-teal-700 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <BrainCircuit className="w-4 h-4" />
+              <span>Intelligence Bank: Verbal &amp; Non-Verbal ({(stats.intelligence_count ?? ((stats.verbal_count || 0) + (stats.non_verbal_count || 0))).toLocaleString()})</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            {bankMode === "intelligence" ? (
+              <span className="px-3 py-1.5 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 font-bold">
+                Course-Independent Syllabus Bank (Verbal &amp; Non-Verbal)
+              </span>
+            ) : (
+              <Link
+                href="/admin/subjects"
+                className="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold transition flex items-center gap-1.5"
+              >
+                <FolderTree className="w-4 h-4" />
+                <span>Manage Subjects &amp; Chapters</span>
+              </Link>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-col md:flex-row gap-2.5">
           {/* Search */}
           <div className="relative flex-1">
             <Search className="w-4 h-4 absolute left-3.5 top-3 text-slate-400" />
             <input
               type="text"
-              placeholder="Search statements, formulas, topics, or tags..."
+              placeholder={
+                bankMode === "intelligence"
+                  ? "Search verbal/non-verbal statements, topics, or tags..."
+                  : "Search statements, formulas, subjects, chapters, or tags..."
+              }
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition"
+              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition"
             />
             {searchQuery && (
-              <button onClick={() => setSearchQuery("")} className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600">
-                <X className="w-3.5 h-3.5" />
+              <button onClick={() => setSearchQuery("")} className="absolute right-3 top-3 text-slate-400 hover:text-slate-600">
+                <X className="w-4 h-4" />
               </button>
             )}
           </div>
 
-          {/* Course Dropdown */}
-          <div className="w-full md:w-64">
-            <select
-              value={selectedCourse}
-              onChange={(e) => setSelectedCourse(e.target.value)}
-              className={`w-full px-3 py-2 border rounded-xl text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition cursor-pointer ${
-                selectedCourse ? "bg-blue-50/60 border-blue-300 text-blue-900 font-bold" : "bg-slate-50 border-slate-200 text-slate-700"
-              }`}
-            >
-              <option value="">Select Academic Program</option>
-              <option value="all">All Academic Programs</option>
-              {courses.map((c) => (
-                <option key={c.id} value={String(c.id)}>
-                  {c.code} - {c.title}
-                </option>
-              ))}
-            </select>
-          </div>
+          {/* Academic Mode: Subject -> Chapter Dropdowns */}
+          {bankMode === "academic" && (
+            <>
+              <div className="w-full md:w-56">
+                <select
+                  value={selectedSubject}
+                  onChange={(e) => {
+                    setSelectedSubject(e.target.value);
+                    setSelectedChapter("");
+                  }}
+                  className={`w-full px-3.5 py-2.5 border rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition cursor-pointer ${
+                    selectedSubject ? "bg-blue-50/60 border-blue-300 text-blue-900 font-bold" : "bg-slate-50 border-slate-200 text-slate-700"
+                  }`}
+                >
+                  <option value="">Select Subject</option>
+                  <option value="all">All Subjects</option>
+                  {subjects.map((s) => (
+                    <option key={s.id} value={String(s.id)}>
+                      {s.code} - {s.name} ({s.question_count || 0})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="w-full md:w-60">
+                <select
+                  value={selectedChapter}
+                  onChange={(e) => setSelectedChapter(e.target.value)}
+                  disabled={!selectedSubject || selectedSubject === "all"}
+                  className={`w-full px-3.5 py-2.5 border rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition cursor-pointer disabled:opacity-50 ${
+                    selectedChapter ? "bg-indigo-50/60 border-indigo-300 text-indigo-900 font-bold" : "bg-slate-50 border-slate-200 text-slate-700"
+                  }`}
+                >
+                  <option value="">{selectedSubject && selectedSubject !== "all" ? "Select Unit / Chapter" : "Select Subject First"}</option>
+                  {selectedSubject && selectedSubject !== "all" && <option value="all">All Units / Chapters</option>}
+                  {filterChapters.map((ch) => (
+                    <option key={ch.id} value={String(ch.id)}>
+                      {ch.title} ({ch.question_count || 0})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
+          )}
 
           {/* Question Type Dropdown */}
-          <div className="w-full md:w-56">
+          <div className="w-full md:w-60">
             <select
               value={selectedType}
               onChange={(e) => {
@@ -2230,32 +2500,42 @@ export default function QuestionBankManager({
                 setSelectedType(newType);
                 setSelectedSubType("");
               }}
-              className={`w-full px-3 py-2 border rounded-xl text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition cursor-pointer ${
+              className={`w-full px-3.5 py-2.5 border rounded-xl text-sm font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition cursor-pointer ${
                 selectedType ? "bg-purple-50/60 border-purple-300 text-purple-900 font-bold" : "bg-slate-50 border-slate-200 text-slate-700"
               }`}
             >
               <option value="">Select Question Type</option>
-              <option value="all">All Question Types ({(stats.total || questions.length).toLocaleString()})</option>
-              {Object.entries(TYPE_CONFIG).map(([typeKey, cfg]) => {
-                const count = (stats as any)[`${typeKey}_count`] ?? (questions.length > 0 ? questions.filter(q => q.question_type === typeKey).length : null);
-                return (
-                  <option key={typeKey} value={typeKey}>
-                    {cfg.label} {count !== null && count !== undefined ? `(${Number(count).toLocaleString()})` : ""}
-                  </option>
-                );
-              })}
+              <option value="all">
+                {bankMode === "intelligence"
+                  ? `All Intelligence Types (${(stats.intelligence_count ?? ((stats.verbal_count || 0) + (stats.non_verbal_count || 0))).toLocaleString()})`
+                  : `All Academic Types (${(stats.academic_count ?? 0).toLocaleString()})`}
+              </option>
+              {Object.entries(TYPE_CONFIG)
+                .filter(([typeKey]) => {
+                  const isIntel = typeKey === "verbal_reasoning" || typeKey === "non_verbal";
+                  return bankMode === "intelligence" ? isIntel : !isIntel;
+                })
+                .map(([typeKey, cfg]) => {
+                  const count = (stats as any)[`${typeKey}_count`] ?? (questions.length > 0 ? questions.filter(q => q.question_type === typeKey).length : null);
+                  return (
+                    <option key={typeKey} value={typeKey}>
+                      {cfg.label} {count !== null && count !== undefined ? `(${Number(count).toLocaleString()})` : ""}
+                    </option>
+                  );
+                })}
             </select>
           </div>
 
-          {/* Subtype Dropdown (Available for verbal/non-verbal or when no specific type chosen) */}
-          {(!selectedType || selectedType === "all" || selectedType === "verbal_reasoning" || selectedType === "non_verbal") && (
+          {/* Subtype Dropdown (Intelligence Mode) */}
+          {bankMode === "intelligence" && (
             <div className="flex items-center gap-1.5 w-full md:w-auto animate-in fade-in duration-150">
-              <div className="w-full md:w-64">
+              <div className="w-full md:w-72">
                 <select
                   value={selectedSubType}
                   onChange={(e) => {
                     const val = e.target.value;
                     setSelectedSubType(val);
+                    setSelectedGroupCode("");
                     if (val && val !== "all" && (!selectedType || selectedType === "all")) {
                       const isVerbal = activeVerbalSubtypes.some(s => s.code === val);
                       const isNonVerbal = activeNonVerbalSubtypes.some(s => s.code === val);
@@ -2263,7 +2543,7 @@ export default function QuestionBankManager({
                       else if (isNonVerbal) setSelectedType("non_verbal");
                     }
                   }}
-                  className={`w-full px-3 py-2 border rounded-xl text-xs font-medium focus:outline-none focus:ring-2 transition cursor-pointer ${
+                  className={`w-full px-3.5 py-2.5 border rounded-xl text-sm font-medium focus:outline-none focus:ring-2 transition cursor-pointer ${
                     selectedSubType
                       ? "bg-teal-50/70 border-teal-300 text-teal-900 font-bold focus:ring-teal-500/20 focus:border-teal-500"
                       : "bg-slate-50 border-slate-200 text-slate-700 focus:bg-white focus:ring-blue-500/20 focus:border-blue-500"
@@ -2272,36 +2552,36 @@ export default function QuestionBankManager({
                   <option value="">Select Question Subtype</option>
                   <option value="all">
                     {selectedType === "verbal_reasoning"
-                      ? `All Verbal Subtypes (${verbalSubCounts.all})`
+                      ? `All Verbal Subtypes (${verbalSubCounts.all.toLocaleString()})`
                       : selectedType === "non_verbal"
-                      ? `All Non-Verbal Subtypes (${nonVerbalSubCounts.all})`
-                      : "All Question Subtypes"}
+                      ? `All Non-Verbal Subtypes (${nonVerbalSubCounts.all.toLocaleString()})`
+                      : "All Intelligence Subtypes"}
                   </option>
                   {selectedType === "verbal_reasoning" ? (
                     activeVerbalSubtypes.map(sub => (
                       <option key={sub.code} value={sub.code}>
-                        {sub.icon} {sub.title} ({sub.title_ur}) {verbalSubCounts[sub.code] ? `(${verbalSubCounts[sub.code]})` : ""}
+                        {sub.title} ({sub.title_ur}) {verbalSubCounts[sub.code] ? `(${verbalSubCounts[sub.code].toLocaleString()})` : ""}
                       </option>
                     ))
                   ) : selectedType === "non_verbal" ? (
                     activeNonVerbalSubtypes.map(sub => (
                       <option key={sub.code} value={sub.code}>
-                        {sub.icon} {sub.title} ({sub.title_ur}) {nonVerbalSubCounts[sub.code] ? `(${nonVerbalSubCounts[sub.code]})` : ""}
+                        {sub.title} ({sub.title_ur}) {nonVerbalSubCounts[sub.code] ? `(${nonVerbalSubCounts[sub.code].toLocaleString()})` : ""}
                       </option>
                     ))
                   ) : (
                     <>
-                      <optgroup label="🧠 Verbal Reasoning Subtypes">
+                      <optgroup label="Verbal Reasoning Subtypes">
                         {activeVerbalSubtypes.map(sub => (
                           <option key={`vr_${sub.code}`} value={sub.code}>
-                            {sub.icon} {sub.title} ({sub.title_ur})
+                            {sub.title} ({sub.title_ur}) {verbalSubCounts[sub.code] ? `(${verbalSubCounts[sub.code].toLocaleString()})` : ""}
                           </option>
                         ))}
                       </optgroup>
-                      <optgroup label="📐 Non-Verbal Subtypes">
+                      <optgroup label="Non-Verbal Subtypes">
                         {activeNonVerbalSubtypes.map(sub => (
                           <option key={`nv_${sub.code}`} value={sub.code}>
-                            {sub.icon} {sub.title} ({sub.title_ur})
+                            {sub.title} ({sub.title_ur}) {nonVerbalSubCounts[sub.code] ? `(${nonVerbalSubCounts[sub.code].toLocaleString()})` : ""}
                           </option>
                         ))}
                       </optgroup>
@@ -2317,24 +2597,51 @@ export default function QuestionBankManager({
                   setIsSubtypeManagerOpen(true);
                 }}
                 title="Manage / Add Dynamic Sub-Types"
-                className="px-2.5 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 hover:text-slate-900 border border-slate-200 rounded-xl transition flex items-center gap-1.5 shrink-0 shadow-2xs cursor-pointer"
+                className="px-3 py-2.5 text-sm font-semibold text-slate-700 bg-white hover:bg-slate-100 hover:text-slate-900 border border-slate-200 rounded-xl transition flex items-center gap-1.5 shrink-0 shadow-2xs cursor-pointer"
               >
-                <FolderTree className="w-3.5 h-3.5 text-teal-600" />
+                <FolderTree className="w-4 h-4 text-teal-600" />
                 <span className="hidden sm:inline">Sub-Types</span>
               </button>
+
+              {(() => {
+                const subGroups = selectedSubType && selectedSubType !== "all"
+                  ? directionGroups.filter((g) => g.subtype_code === selectedSubType)
+                  : [];
+                if (subGroups.length === 0) return null;
+                return (
+                  <div className="w-full md:w-64">
+                    <select
+                      value={selectedGroupCode}
+                      onChange={(e) => setSelectedGroupCode(e.target.value)}
+                      className={`w-full px-3.5 py-2.5 border rounded-xl text-sm font-medium focus:outline-none focus:ring-2 transition cursor-pointer ${
+                        selectedGroupCode
+                          ? "bg-indigo-50/80 border-indigo-300 text-indigo-900 font-bold focus:ring-indigo-500/20 focus:border-indigo-500"
+                          : "bg-slate-50 border-slate-200 text-slate-700 focus:bg-white focus:ring-blue-500/20 focus:border-blue-500"
+                      }`}
+                    >
+                      <option value="">All Direction Groups ({subGroups.length})</option>
+                      {subGroups.map((g) => (
+                        <option key={g.code} value={g.code}>
+                          {g.title} ({(g.question_count || 0).toLocaleString()})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                );
+              })()}
             </div>
           )}
 
           {/* Difficulty Dropdown */}
-          <div className="w-full md:w-44">
+          <div className="w-full md:w-48">
             <select
               value={selectedDifficulty}
               onChange={(e) => setSelectedDifficulty(e.target.value)}
-              className={`w-full px-3 py-2 border rounded-xl text-xs font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition cursor-pointer ${
+              className={`w-full px-3.5 py-2.5 border rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition cursor-pointer ${
                 selectedDifficulty ? "bg-amber-50/60 border-amber-300 text-amber-900 font-bold" : "bg-slate-50 border-slate-200 text-slate-700"
               }`}
             >
-              <option value="">Select Difficulty Level</option>
+              <option value="">Select Difficulty</option>
               <option value="all">All Difficulties</option>
               <option value="easy">Easy (Fundamentals)</option>
               <option value="medium">Medium (Standard)</option>
@@ -2347,16 +2654,18 @@ export default function QuestionBankManager({
             <button
               onClick={() => {
                 setSearchQuery("");
+                setSelectedSubject("");
+                setSelectedChapter("");
                 setSelectedCourse("");
                 setSelectedType("");
                 setSelectedSubType("");
                 setSelectedDifficulty("");
                 setQuestions([]);
               }}
-              className="px-3 py-2 rounded-xl text-xs font-bold text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-slate-200/80 transition flex items-center gap-1.5 shrink-0 cursor-pointer"
+              className="px-3.5 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:text-rose-600 hover:bg-rose-50 border border-slate-200/80 transition flex items-center gap-1.5 shrink-0 cursor-pointer"
               title="Reset all filters"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-4 h-4" />
               <span>Reset</span>
             </button>
           )}
@@ -2366,30 +2675,30 @@ export default function QuestionBankManager({
       {/* 4. Question Cards Grid */}
       {/* 4. Question Cards Grid with Contextual Action Bar */}
       <div className="space-y-4">
-        {/* Action Bar Aligned with Selected Filter (Moved as Requested) */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-2xs">
-          <div className="text-xs text-slate-500 font-medium flex items-center gap-2 flex-wrap">
+        {/* Action Bar Aligned with Selected Filter */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-4 py-3 rounded-2xl border border-slate-200/80 shadow-2xs">
+          <div className="text-sm text-slate-600 font-medium flex items-center gap-2 flex-wrap">
             {hasActiveFilter ? (
-              <span>Showing <strong>{filteredQuestions.length.toLocaleString()}</strong> matching questions in bank</span>
+              <span>Showing <strong className="text-slate-900">{filteredQuestions.length.toLocaleString()}</strong> matching questions in bank</span>
             ) : (
-              <span className="text-slate-400 font-semibold flex items-center gap-1.5">
-                <Filter className="w-3.5 h-3.5 text-blue-500" />
-                <span>Select filter criteria above to display questions</span>
+              <span className="text-slate-500 font-semibold flex items-center gap-2">
+                <Filter className="w-4 h-4 text-blue-500" />
+                <span>Click any category below or use the filters above to load questions</span>
               </span>
             )}
             {selectedType && selectedType !== "all" && (
-              <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-lg border flex items-center gap-1 ${
+              <span className={`text-xs font-bold px-2.5 py-1 rounded-lg border flex items-center gap-1.5 ${
                 TYPE_CONFIG[selectedType]?.bg || "bg-blue-50 text-blue-700 border-blue-200"
               }`}>
                 {(() => {
                   const Icon = TYPE_CONFIG[selectedType]?.icon || CheckCircle2;
-                  return <Icon className="w-3 h-3" />;
+                  return <Icon className="w-3.5 h-3.5" />;
                 })()}
                 <span>{TYPE_CONFIG[selectedType]?.label || selectedType}</span>
               </span>
             )}
             {selectedSubType && selectedSubType !== "all" && (
-              <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-lg border flex items-center gap-1.5 ${
+              <span className={`text-xs font-bold px-2.5 py-1 rounded-lg border flex items-center gap-1.5 ${
                 selectedType === "verbal_reasoning"
                   ? "bg-teal-50 text-teal-800 border-teal-200"
                   : "bg-orange-50 text-orange-800 border-orange-200"
@@ -2405,7 +2714,7 @@ export default function QuestionBankManager({
                   className="hover:text-red-600 transition p-0.5 cursor-pointer"
                   title="Clear subtype filter"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-3.5 h-3.5" />
                 </button>
               </span>
             )}
@@ -2415,16 +2724,16 @@ export default function QuestionBankManager({
             <button
               onClick={refreshQuestions}
               disabled={isDataLoading}
-              className="text-xs font-bold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200/80 px-3.5 py-2 rounded-xl transition shadow-2xs flex items-center gap-1.5 disabled:opacity-50 active:scale-95 cursor-pointer"
+              className="text-sm font-bold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200/80 px-3.5 py-2 rounded-xl transition shadow-2xs flex items-center gap-1.5 disabled:opacity-50 active:scale-95 cursor-pointer"
               title="Refresh and sync questions from database"
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-blue-600 ${isDataLoading ? "animate-spin" : ""}`} />
+              <RefreshCw className={`w-4 h-4 text-blue-600 ${isDataLoading ? "animate-spin" : ""}`} />
               <span>{isDataLoading ? "Syncing..." : "Refresh Bank"}</span>
             </button>
 
             <button
               onClick={() => setIsBulkImportOpen(true)}
-              className="text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 px-3.5 py-2 rounded-xl transition shadow-2xs flex items-center gap-1.5 active:scale-95 cursor-pointer"
+              className="text-sm font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 px-3.5 py-2 rounded-xl transition shadow-2xs flex items-center gap-1.5 active:scale-95 cursor-pointer"
             >
               <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
               <span>Bulk Import {selectedType && selectedType !== "all" ? `(${TYPE_CONFIG[selectedType]?.label || selectedType})` : "(Excel)"}</span>
@@ -2433,7 +2742,7 @@ export default function QuestionBankManager({
             <button
               type="button"
               onClick={() => setIsSlicerModalOpen(true)}
-              className="text-xs font-bold text-orange-800 bg-orange-50 hover:bg-orange-100 border border-orange-200/80 px-3.5 py-2 rounded-xl transition shadow-2xs flex items-center gap-1.5 active:scale-95 cursor-pointer"
+              className="text-sm font-bold text-orange-800 bg-orange-50 hover:bg-orange-100 border border-orange-200/80 px-3.5 py-2 rounded-xl transition shadow-2xs flex items-center gap-1.5 active:scale-95 cursor-pointer"
               title="Clean, deskew, and slice non-verbal diagrams from textbook scans or images"
             >
               <Scissors className="w-4 h-4 text-orange-600" />
@@ -2441,103 +2750,204 @@ export default function QuestionBankManager({
             </button>
 
             <button
-              onClick={() => handleOpenCreate(selectedType && selectedType !== "all" ? selectedType : "mcq", selectedSubType && selectedSubType !== "all" ? selectedSubType : undefined)}
-              className="text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-xl transition shadow-xs flex items-center gap-1.5 active:scale-95 cursor-pointer"
+              onClick={() => handleOpenCreate(selectedType && selectedType !== "all" ? selectedType : (bankMode === "intelligence" ? "verbal_reasoning" : "mcq"), selectedSubType && selectedSubType !== "all" ? selectedSubType : undefined)}
+              className="text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-xl transition shadow-xs flex items-center gap-1.5 active:scale-95 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>
-                + Add {selectedSubType && selectedSubType !== "all" ? (
+                Add {selectedSubType && selectedSubType !== "all" ? (
                   selectedType === "verbal_reasoning"
-                    ? `Verbal (${VERBAL_SUBTYPES.find(s => s.id === selectedSubType)?.label || selectedSubType})`
-                    : `Non-Verbal (${NON_VERBAL_SUBTYPES.find(s => s.id === selectedSubType)?.label || selectedSubType})`
+                    ? `Verbal (${activeVerbalSubtypes.find(s => s.code === selectedSubType)?.title || selectedSubType})`
+                    : `Non-Verbal (${activeNonVerbalSubtypes.find(s => s.code === selectedSubType)?.title || selectedSubType})`
                 ) : selectedType && selectedType !== "all" ? (
-                  `${TYPE_CONFIG[selectedType]?.label || selectedType} Question`
+                  `${TYPE_CONFIG[selectedType]?.label || selectedType}`
                 ) : (
-                  "Question to Bank"
+                  "Question"
                 )}
               </span>
             </button>
           </div>
         </div>
 
-        {/* Loading Progress Spinner, Filter Guidance Prompt, or Question Cards Grid */}
+        {/* Loading Progress Spinner, Full-Width Syllabus Explorer, or Question Cards Grid */}
         {isDataLoading ? (
-          <div className="bg-white p-12 text-center rounded-2xl border border-slate-200 shadow-xs space-y-4 animate-in fade-in duration-150">
+          <div className="bg-white p-10 text-center rounded-2xl border border-slate-200 shadow-xs space-y-4 animate-in fade-in duration-150">
             <div className="w-14 h-14 rounded-2xl bg-blue-50 border border-blue-200 text-blue-600 flex items-center justify-center mx-auto shadow-xs">
               <Loader2 className="w-7 h-7 animate-spin" />
             </div>
             <div className="space-y-1">
-              <span className="text-[10px] font-bold tracking-wider text-blue-700 bg-blue-100 uppercase px-2.5 py-0.5 rounded-full border border-blue-200">
-                Lateral Data Load
-              </span>
-              <h3 className="text-base font-black text-slate-800 pt-0.5 font-heading">
+              <h3 className="text-lg font-black text-slate-800 pt-0.5 font-heading">
                 Syncing Question Bank Data...
               </h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Retrieving and indexing questions from database. Please hold on a moment...
+              <p className="text-sm text-slate-500 max-w-md mx-auto">
+                Retrieving and indexing questions from database...
               </p>
-            </div>
-            <div className="w-56 bg-slate-100 rounded-full h-1.5 mx-auto overflow-hidden">
-              <div className="bg-gradient-to-r from-blue-600 to-indigo-600 h-full rounded-full animate-pulse w-3/4"></div>
             </div>
           </div>
         ) : !hasActiveFilter ? (
-          <div className="bg-white p-10 sm:p-14 text-center rounded-2xl border border-slate-200/90 shadow-xs space-y-5">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-blue-50 to-indigo-50 border border-blue-200/80 text-blue-600 flex items-center justify-center mx-auto shadow-xs">
-              <Filter className="w-8 h-8" />
+          bankMode === "intelligence" ? (
+            /* FULL-WIDTH INTELLIGENCE SYLLABUS EXPLORER (ZERO WASTED SPACE) */
+            <div className="space-y-4">
+              <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <BrainCircuit className="w-5 h-5 text-teal-600" />
+                    <h3 className="text-base font-black text-slate-900 font-heading">
+                      Verbal Reasoning Syllabus ({verbalSubCounts.all.toLocaleString()} Questions)
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedType("verbal_reasoning")}
+                    className="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition cursor-pointer"
+                  >
+                    Load All Verbal ({verbalSubCounts.all.toLocaleString()})
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  {activeVerbalSubtypes.map((sub) => {
+                    const cnt = verbalSubCounts[sub.code] || 0;
+                    return (
+                      <button
+                        key={sub.code}
+                        type="button"
+                        onClick={() => {
+                          setSelectedType("verbal_reasoning");
+                          setSelectedSubType(sub.code);
+                        }}
+                        className={`p-3 rounded-xl border text-left transition flex items-center justify-between gap-2 cursor-pointer ${
+                          cnt > 0
+                            ? "bg-teal-50/50 border-teal-200 hover:bg-teal-50 hover:border-teal-400"
+                            : "bg-slate-50/60 border-slate-200/80 hover:bg-white hover:border-slate-300"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-slate-900 truncate">{sub.title}</div>
+                          {sub.title_ur && (
+                            <div className="text-xs text-slate-500 font-arabic truncate">{sub.title_ur}</div>
+                          )}
+                        </div>
+                        <span className={`px-2.5 py-1 rounded-lg text-xs font-black shrink-0 ${
+                          cnt > 0 ? "bg-teal-600 text-white" : "bg-slate-200/70 text-slate-500"
+                        }`}>
+                          {cnt.toLocaleString()}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <Layers className="w-5 h-5 text-orange-600" />
+                    <h3 className="text-base font-black text-slate-900 font-heading">
+                      Non-Verbal Intelligence Syllabus ({nonVerbalSubCounts.all.toLocaleString()} Questions)
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedType("non_verbal")}
+                    className="px-3.5 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold transition cursor-pointer"
+                  >
+                    Load All Non-Verbal ({nonVerbalSubCounts.all.toLocaleString()})
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                  {activeNonVerbalSubtypes.map((sub) => {
+                    const cnt = nonVerbalSubCounts[sub.code] || 0;
+                    return (
+                      <button
+                        key={sub.code}
+                        type="button"
+                        onClick={() => {
+                          setSelectedType("non_verbal");
+                          setSelectedSubType(sub.code);
+                        }}
+                        className={`p-3 rounded-xl border text-left transition flex items-center justify-between gap-2 cursor-pointer ${
+                          cnt > 0
+                            ? "bg-orange-50/50 border-orange-200 hover:bg-orange-50 hover:border-orange-400"
+                            : "bg-slate-50/60 border-slate-200/80 hover:bg-white hover:border-slate-300"
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-slate-900 truncate">{sub.title}</div>
+                          {sub.title_ur && (
+                            <div className="text-xs text-slate-500 font-arabic truncate">{sub.title_ur}</div>
+                          )}
+                        </div>
+                        <span className={`px-2.5 py-1 rounded-lg text-xs font-black shrink-0 ${
+                          cnt > 0 ? "bg-orange-600 text-white" : "bg-slate-200/70 text-slate-500"
+                        }`}>
+                          {cnt.toLocaleString()}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
-            <div className="space-y-2 max-w-lg mx-auto">
-              <span className="text-[10px] font-black tracking-wider text-indigo-700 bg-indigo-50 uppercase px-3 py-1 rounded-full border border-indigo-200">
-                On-Demand Lateral Loading
-              </span>
-              <h3 className="text-lg font-black text-slate-900 font-heading">
-                Select Filters to Display Questions
-              </h3>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                To maintain optimal browser responsiveness and instant navigation, questions from the bank are loaded on demand. 
-                Select an <strong>Academic Program</strong>, <strong>Question Type</strong>, <strong>Subtype</strong>, or <strong>Difficulty</strong> from the dropdowns above to fetch items.
-              </p>
+          ) : (
+            /* FULL-WIDTH ACADEMIC SUBJECTS & CHAPTERS EXPLORER */
+            <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2">
+                  <BookOpen className="w-5 h-5 text-blue-600" />
+                  <h3 className="text-base font-black text-slate-900 font-heading">
+                    Academic Subjects &amp; Units ({(stats.academic_count ?? 0).toLocaleString()} Questions)
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedType("all")}
+                  className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition cursor-pointer"
+                >
+                  Load All Academic Questions
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                {subjects.map((subj) => (
+                  <div key={subj.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedSubject(String(subj.id));
+                          setSelectedChapter("all");
+                        }}
+                        className="flex items-center gap-2 text-left hover:text-blue-700 transition cursor-pointer"
+                      >
+                        <span className="px-2 py-0.5 rounded bg-blue-600 text-white font-mono text-xs font-bold">
+                          {subj.code}
+                        </span>
+                        <span className="text-base font-black text-slate-900">{subj.name}</span>
+                      </button>
+                      <span className="px-2.5 py-0.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700">
+                        {subj.question_count || 0} Qs
+                      </span>
+                    </div>
+                    <div className="space-y-1.5">
+                      {(subj.chapters || []).map((ch) => (
+                        <button
+                          key={ch.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedSubject(String(subj.id));
+                            setSelectedChapter(String(ch.id));
+                          }}
+                          className="w-full px-3 py-2 rounded-xl bg-white hover:bg-blue-50 border border-slate-200/80 hover:border-blue-300 text-left text-xs font-semibold text-slate-700 flex items-center justify-between gap-2 transition cursor-pointer"
+                        >
+                          <span className="truncate">{ch.title}</span>
+                          <span className="text-xs font-bold text-blue-600 shrink-0">{ch.question_count || 0}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-
-            {/* Quick Filter Shortcuts */}
-            <div className="pt-2 flex items-center justify-center gap-2 flex-wrap max-w-2xl mx-auto">
-              <button
-                type="button"
-                onClick={() => setSelectedType("mcq")}
-                className="px-3.5 py-2 rounded-xl text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition flex items-center gap-1.5 active:scale-95 cursor-pointer"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" />
-                <span>Browse MCQs {stats.mcq_count ? `(${stats.mcq_count.toLocaleString()})` : ""}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSelectedType("verbal_reasoning")}
-                className="px-3.5 py-2 rounded-xl text-xs font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition flex items-center gap-1.5 active:scale-95 cursor-pointer"
-              >
-                <BrainCircuit className="w-3.5 h-3.5 text-teal-600" />
-                <span>Verbal Reasoning {stats.verbal_count ? `(${stats.verbal_count.toLocaleString()})` : ""}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSelectedType("non_verbal")}
-                className="px-3.5 py-2 rounded-xl text-xs font-bold text-orange-800 bg-orange-50 hover:bg-orange-100 border border-orange-200 transition flex items-center gap-1.5 active:scale-95 cursor-pointer"
-              >
-                <Layers className="w-3.5 h-3.5 text-orange-600" />
-                <span>Non-Verbal {stats.non_verbal_count ? `(${stats.non_verbal_count.toLocaleString()})` : ""}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSelectedType("all")}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 transition flex items-center gap-1.5 shadow-xs active:scale-95 cursor-pointer"
-              >
-                <Database className="w-3.5 h-3.5 text-blue-400" />
-                <span>Load All Questions {stats.total ? `(${stats.total.toLocaleString()})` : ""}</span>
-              </button>
-            </div>
-          </div>
+          )
         ) : filteredQuestions.length === 0 ? (
           <div className="bg-white p-12 text-center rounded-2xl border border-slate-200 shadow-xs space-y-3">
             <Database className="w-10 h-10 text-slate-300 mx-auto" />
@@ -2578,97 +2988,107 @@ export default function QuestionBankManager({
                   {/* Top Bar: Metadata Badges */}
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-[11px] font-black text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">
+                      <span className="font-mono text-xs font-black text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
                         #QB-{q.id}
                       </span>
 
-                      {q.course_code && (
-                        <span className="text-[11px] font-bold text-slate-700 bg-slate-50 border border-slate-200 px-2 py-0.5 rounded-md flex items-center gap-1">
-                          <GraduationCap className="w-3 h-3 text-blue-600" />
+                      {q.subject_name ? (
+                        <span className="text-xs font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+                          <BookOpen className="w-3.5 h-3.5 text-blue-600" />
+                          {q.subject_code ? `${q.subject_code}: ` : ""}{q.subject_name}
+                          {q.chapter_title ? ` • ${q.chapter_title}` : ""}
+                        </span>
+                      ) : q.course_code && q.question_type !== "verbal_reasoning" && q.question_type !== "non_verbal" ? (
+                        <span className="text-xs font-bold text-slate-700 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+                          <GraduationCap className="w-3.5 h-3.5 text-blue-600" />
                           {q.course_code}
                         </span>
-                      )}
+                      ) : null}
 
-                      {q.topic && (
-                        <span className="text-[11px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
+                      {q.topic && q.question_type !== "verbal_reasoning" && q.question_type !== "non_verbal" && (
+                        <span className="text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg">
                           {q.topic}
                         </span>
                       )}
 
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border flex items-center gap-1 ${typeCfg.bg}`}>
-                        <TypeIcon className="w-3 h-3" />
+                      <span className={`text-xs font-bold px-2.5 py-1 rounded-lg border flex items-center gap-1.5 ${typeCfg.bg}`}>
+                        <TypeIcon className="w-3.5 h-3.5" />
                         {typeCfg.label}
                       </span>
 
                       {/* Verbal Reasoning Subtype Badge */}
                       {q.question_type === "verbal_reasoning" && (() => {
-                        const sub = getQuestionSubType(q) || "analogy";
-                        const subMeta = VERBAL_SUBTYPES.find(s => s.id === sub);
+                        const sub = getQuestionSubType(q) || "analogy_tests";
+                        const subMeta = activeVerbalSubtypes.find(s => s.code === sub) || VERBAL_SUBTYPES.find(s => s.id === sub);
+                        const label = (subMeta as any)?.title || (subMeta as any)?.label || sub;
+                        const labelUr = (subMeta as any)?.title_ur || (subMeta as any)?.labelUrdu || "";
                         return (
                           <button
                             type="button"
                             onClick={() => {
+                              setBankMode("intelligence");
                               setSelectedType("verbal_reasoning");
                               setSelectedSubType(sub);
                             }}
-                            title={`Filter by Verbal Subtype: ${subMeta?.label || sub}`}
-                            className="text-[10px] font-bold px-2 py-0.5 rounded-md border bg-teal-50 hover:bg-teal-100 text-teal-800 border-teal-200 transition flex items-center gap-1 active:scale-95 shadow-2xs cursor-pointer"
+                            title={`Filter by Verbal Subtype: ${label}`}
+                            className="text-xs font-bold px-2.5 py-1 rounded-lg border bg-teal-50 hover:bg-teal-100 text-teal-800 border-teal-200 transition flex items-center gap-1.5 active:scale-95 shadow-2xs cursor-pointer"
                           >
-                            <span>{subMeta?.icon || "🧠"}</span>
-                            <span>{subMeta?.label || sub}</span>
-                            <span className="opacity-70 text-[9px] font-arabic">({subMeta?.labelUrdu})</span>
+                            <span>{label}</span>
+                            {labelUr && <span className="opacity-75 text-xs font-arabic">({labelUr})</span>}
                           </button>
                         );
                       })()}
 
                       {/* Non-Verbal Subtype Badge */}
                       {q.question_type === "non_verbal" && (() => {
-                        const sub = getQuestionSubType(q) || "series";
-                        const subMeta = NON_VERBAL_SUBTYPES.find(s => s.id === sub);
+                        const sub = getQuestionSubType(q) || "completion_of_series";
+                        const subMeta = activeNonVerbalSubtypes.find(s => s.code === sub) || NON_VERBAL_SUBTYPES.find(s => s.id === sub);
+                        const label = (subMeta as any)?.title || (subMeta as any)?.label || sub;
+                        const labelUr = (subMeta as any)?.title_ur || (subMeta as any)?.labelUrdu || "";
                         return (
                           <button
                             type="button"
                             onClick={() => {
+                              setBankMode("intelligence");
                               setSelectedType("non_verbal");
                               setSelectedSubType(sub);
                             }}
-                            title={`Filter by Non-Verbal Subtype: ${subMeta?.label || sub}`}
-                            className="text-[10px] font-bold px-2 py-0.5 rounded-md border bg-orange-50 hover:bg-orange-100 text-orange-800 border-orange-200 transition flex items-center gap-1 active:scale-95 shadow-2xs cursor-pointer"
+                            title={`Filter by Non-Verbal Subtype: ${label}`}
+                            className="text-xs font-bold px-2.5 py-1 rounded-lg border bg-orange-50 hover:bg-orange-100 text-orange-800 border-orange-200 transition flex items-center gap-1.5 active:scale-95 shadow-2xs cursor-pointer"
                           >
-                            <span>{subMeta?.icon || "📐"}</span>
-                            <span>{subMeta?.label || sub}</span>
-                            <span className="opacity-70 text-[9px] font-arabic">({subMeta?.labelUrdu})</span>
+                            <span>{label}</span>
+                            {labelUr && <span className="opacity-75 text-xs font-arabic">({labelUr})</span>}
                           </button>
                         );
                       })()}
 
-                      <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border ${diffColor}`}>
+                      <span className={`text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-lg border ${diffColor}`}>
                         {q.difficulty}
                       </span>
 
-                      <span className="text-[11px] font-semibold text-slate-500">
+                      <span className="text-xs font-bold text-slate-600">
                         {q.marks} Marks
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-slate-400 font-medium">
+                      <span className="text-xs text-slate-500 font-medium">
                         Used in <strong className="text-slate-700">{q.usage_count || 0}</strong> exams
                       </span>
 
                       <button
                         type="button"
                         onClick={() => setPreviewExamQuestion(q)}
-                        className="px-2.5 py-1 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg flex items-center gap-1.5 transition cursor-pointer shadow-2xs active:scale-95"
+                        className="px-3 py-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg flex items-center gap-1.5 transition cursor-pointer shadow-2xs active:scale-95"
                         title="Preview how this question looks to candidates in the live CBT exam with options and step-by-step explanation"
                       >
-                        <Eye className="w-3.5 h-3.5 text-indigo-600" />
+                        <Eye className="w-4 h-4 text-indigo-600" />
                         <span>Show (Exam View)</span>
                       </button>
 
                       <button
                         onClick={() => handleOpenEdit(q)}
-                        className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                        className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition"
                         title="Edit question in bank"
                       >
                         <Edit className="w-4 h-4" />
@@ -2676,7 +3096,7 @@ export default function QuestionBankManager({
 
                       <button
                         onClick={() => handleDelete(q.id)}
-                        className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+                        className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
                         title="Delete question from bank"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -2684,30 +3104,87 @@ export default function QuestionBankManager({
                     </div>
                   </div>
 
-                  {/* Statement with KaTeX math */}
-                  <div
-                    className="text-sm font-semibold text-slate-900 leading-relaxed overflow-x-auto"
-                    dangerouslySetInnerHTML={{ __html: formatMarkdownPreview(q.question_text) }}
-                  />
+                  {/* Inherited Direction Group Banner (if assigned) */}
+                  {(() => {
+                    const gCode = getQuestionGroupCode(q);
+                    if (!gCode) return null;
+                    const grp = directionGroups.find((g) => g.code === gCode);
+                    if (!grp) return null;
+                    return (
+                      <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200/80 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-extrabold uppercase tracking-wider">
+                            Directions: {grp.title}
+                          </span>
+                          {grp.title_ur && (
+                            <span dir="rtl" className="font-urdu text-base text-indigo-900">
+                              ({grp.title_ur})
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs sm:text-sm text-indigo-950 font-medium leading-relaxed">
+                          {grp.directions_en}
+                        </p>
+                        {grp.hint_en && (
+                          <p className="text-xs text-indigo-800/90 italic">
+                            <span className="font-bold not-italic">Hint:</span> {grp.hint_en}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                  {/* Statement with KaTeX math (Side-by-side English & Optional Urdu in Jameel Noori Nastaleeq) */}
+                  {q.question_text_ur ? (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+                      <div
+                        className="text-base sm:text-[17px] font-semibold text-slate-900 leading-relaxed overflow-x-auto"
+                        dangerouslySetInnerHTML={{ __html: formatMarkdownPreview(q.question_text) }}
+                      />
+                      <div
+                        dir="rtl"
+                        className="font-urdu text-xl sm:text-2xl text-slate-900 bg-slate-50/70 px-3.5 py-2 rounded-xl border border-slate-200/70 overflow-x-auto"
+                        dangerouslySetInnerHTML={{ __html: formatMarkdownPreview(q.question_text_ur) }}
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      className="text-base sm:text-[17px] font-semibold text-slate-900 leading-relaxed overflow-x-auto"
+                      dangerouslySetInnerHTML={{ __html: formatMarkdownPreview(q.question_text) }}
+                    />
+                  )}
 
                   {/* Options Preview */}
                   {renderOptionsPreview(q)}
 
-                  {/* Explanation if exists */}
-                  {q.explanation && (
-                    <div className="text-xs text-slate-600 bg-slate-50/80 p-2.5 rounded-xl border border-slate-200/60 flex items-start gap-2">
-                      <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
-                      <div>
-                        <strong className="text-slate-800">Explanation: </strong>
-                        <span dangerouslySetInnerHTML={{ __html: formatMarkdownPreview(q.explanation) }} />
-                      </div>
+                  {/* Explanation if exists (Side-by-side English & Optional Urdu) */}
+                  {(q.explanation || q.explanation_ur) && (
+                    <div className="text-sm text-slate-700 bg-slate-50/80 p-3 rounded-xl border border-slate-200/60 flex items-start gap-2.5">
+                      <Sparkles className="w-4 h-4 text-amber-500 shrink-0 mt-1" />
+                      {q.explanation_ur ? (
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 flex-1">
+                          <div>
+                            <strong className="text-slate-900">Explanation: </strong>
+                            <span dangerouslySetInnerHTML={{ __html: formatMarkdownPreview(q.explanation || "") }} />
+                          </div>
+                          <div dir="rtl" className="font-urdu text-lg text-slate-800 border-t lg:border-t-0 lg:border-r border-slate-200 pt-2 lg:pt-0 lg:pr-3">
+                            <strong className="text-slate-900 font-sans text-xs ml-1.5">وضاحت:</strong>
+                            <span dangerouslySetInnerHTML={{ __html: formatMarkdownPreview(q.explanation_ur) }} />
+                          </div>
+                        </div>
+                      ) : (
+                        <div>
+                          <strong className="text-slate-900">Explanation: </strong>
+                          <span dangerouslySetInnerHTML={{ __html: formatMarkdownPreview(q.explanation || "") }} />
+                        </div>
+                      )}
                     </div>
                   )}
 
                   {/* Bottom Tags */}
                   {q.tags && (
-                    <div className="flex items-center gap-1 pt-1 text-[11px] text-slate-400">
-                      <Tag className="w-3 h-3" />
+                    <div className="flex items-center gap-1.5 pt-1 text-xs text-slate-400">
+                      <Tag className="w-3.5 h-3.5" />
                       <span>{q.tags}</span>
                     </div>
                   )}
@@ -2851,97 +3328,145 @@ export default function QuestionBankManager({
                 </div>
               </div>
 
-              {/* Category, Topic, Difficulty & Marks */}
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-slate-600 uppercase">Program / Course</label>
-                  <select
-                    value={formData.course_id}
-                    onChange={(e) => setFormData({ ...formData, course_id: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  >
-                    {courses.map(c => (
-                      <option key={c.id} value={String(c.id)}>{c.code} - {c.title}</option>
-                    ))}
-                  </select>
-                </div>
+              {/* Subject/Chapter (Academic) vs Isolated Bank (Intelligence), Difficulty & Marks */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {(formData.question_type === "verbal_reasoning" || formData.question_type === "non_verbal") ? (
+                  <div className="sm:col-span-2 p-3 bg-teal-50/70 border border-teal-200 rounded-xl flex items-center gap-2 text-xs text-teal-900 font-semibold">
+                    <BrainCircuit className="w-4 h-4 text-teal-600 shrink-0" />
+                    <span>Isolated Intelligence Bank (Not tied to any specific Course — uses Subtype Syllabus below)</span>
+                  </div>
+                ) : (
+                  <>
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-600 uppercase">Subject</label>
+                      <select
+                        value={formData.subject_id}
+                        onChange={(e) => {
+                          const newSid = e.target.value;
+                          const matched = subjects.find((s) => String(s.id) === newSid);
+                          setFormData({
+                            ...formData,
+                            subject_id: newSid,
+                            chapter_id: matched?.chapters?.[0]?.id ? String(matched.chapters[0].id) : ""
+                          });
+                        }}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      >
+                        <option value="">Select Subject</option>
+                        {subjects.map(s => (
+                          <option key={s.id} value={String(s.id)}>{s.code} - {s.name}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-bold text-slate-600 uppercase">Unit / Chapter</label>
+                      <select
+                        value={formData.chapter_id}
+                        onChange={(e) => setFormData({ ...formData, chapter_id: e.target.value })}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      >
+                        <option value="">Select Unit / Chapter</option>
+                        {(subjects.find(s => String(s.id) === String(formData.subject_id))?.chapters || []).map(ch => (
+                          <option key={ch.id} value={String(ch.id)}>{ch.title}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </>
+                )}
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-slate-600 uppercase">Topic / Chapter</label>
-                  <input
-                    type="text"
-                    value={formData.topic}
-                    onChange={(e) => setFormData({ ...formData, topic: e.target.value })}
-                    placeholder="e.g. Kinematics"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-slate-600 uppercase">Difficulty</label>
-                  <select
-                    value={formData.difficulty}
-                    onChange={(e) => setFormData({ ...formData, difficulty: e.target.value as any })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  >
-                    <option value="easy">Easy (Fundamentals)</option>
-                    <option value="medium">Medium (Standard)</option>
-                    <option value="hard">Hard (Advanced)</option>
-                  </select>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-slate-600 uppercase">Marks</label>
-                  <input
-                    type="number"
-                    value={formData.marks}
-                    onChange={(e) => setFormData({ ...formData, marks: Number(e.target.value) })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  />
+                  <label className="text-[11px] font-bold text-slate-600 uppercase">Difficulty &amp; Marks</label>
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={formData.difficulty}
+                      onChange={(e) => setFormData({ ...formData, difficulty: e.target.value as any })}
+                      className="flex-1 px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    >
+                      <option value="easy">Easy</option>
+                      <option value="medium">Medium</option>
+                      <option value="hard">Hard</option>
+                    </select>
+                    <input
+                      type="number"
+                      value={formData.marks}
+                      onChange={(e) => setFormData({ ...formData, marks: Number(e.target.value) })}
+                      className="w-16 px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-center focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      title="Marks"
+                    />
+                  </div>
                 </div>
               </div>
 
-              {/* Question Statement */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-bold text-slate-600 uppercase">
-                    Question Statement (KaTeX LaTeX Supported)
-                  </label>
-                  <div className="flex items-center gap-2">
+              {/* Question Statement (Side-by-Side English & Optional Urdu in Jameel Noori Nastaleeq) */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-bold text-slate-600 uppercase">
+                      Question Statement (English • KaTeX Supported)
+                    </label>
                     <button
                       type="button"
                       onClick={() => {
                         setActiveFormulaTarget("question_text");
                         setIsFormulaDrawerOpen(true);
                       }}
-                      className="text-[11px] font-bold text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-0.5 rounded-lg flex items-center gap-1 transition shadow-2xs active:scale-95 cursor-pointer"
+                      className="text-[11px] font-bold text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-lg flex items-center gap-1 transition shadow-2xs active:scale-95 cursor-pointer"
                       title="Open Formula Slider for Question Statement"
                     >
                       <Calculator className="w-3.5 h-3.5 text-blue-600" />
                       <span>Formula Slider</span>
                     </button>
-                    <span className="text-[11px] text-blue-600 font-mono">Use $inline$ or $$block$$</span>
                   </div>
+                  <textarea
+                    rows={3}
+                    value={formData.question_text}
+                    onFocus={() => setActiveFormulaTarget("question_text")}
+                    onChange={(e) => setFormData({ ...formData, question_text: e.target.value })}
+                    placeholder="Type English question statement. e.g. Solve: $\int_0^1 x^2 dx$."
+                    className="w-full p-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    required
+                  />
                 </div>
-                <textarea
-                  rows={3}
-                  value={formData.question_text}
-                  onFocus={() => setActiveFormulaTarget("question_text")}
-                  onChange={(e) => setFormData({ ...formData, question_text: e.target.value })}
-                  placeholder="Type question statement. e.g. Solve: $\int_0^1 x^2 dx$."
-                  className="w-full p-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  required
-                />
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-[11px] font-bold text-emerald-700 uppercase">
+                      Urdu Statement (Optional • Jameel Noori Nastaleeq)
+                    </label>
+                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                      RTL Urdu
+                    </span>
+                  </div>
+                  <textarea
+                    rows={3}
+                    dir="rtl"
+                    value={formData.question_text_ur}
+                    onFocus={() => setActiveFormulaTarget("question_text_ur")}
+                    onChange={(e) => setFormData({ ...formData, question_text_ur: e.target.value })}
+                    placeholder="اردو سوال یہاں لکھیں (اختیاری)..."
+                    className="w-full p-3 bg-emerald-50/30 border border-emerald-200 rounded-2xl font-urdu text-xl text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                  />
+                </div>
               </div>
 
-              {/* KaTeX Live Preview */}
-              {formData.question_text && (
-                <div className="bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200/80 space-y-1">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Live LaTeX Preview:</span>
-                  <div
-                    className="text-xs text-slate-800"
-                    dangerouslySetInnerHTML={{ __html: formatMarkdownPreview(formData.question_text) }}
-                  />
+              {/* KaTeX & Bilingual Live Preview */}
+              {(formData.question_text || formData.question_text_ur) && (
+                <div className="bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200/80 space-y-1.5">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Live Bilingual &amp; LaTeX Preview:</span>
+                  <div className={formData.question_text_ur ? "grid grid-cols-1 md:grid-cols-2 gap-3 items-start" : ""}>
+                    <div
+                      className="text-sm text-slate-800 font-medium"
+                      dangerouslySetInnerHTML={{ __html: formatMarkdownPreview(formData.question_text) }}
+                    />
+                    {formData.question_text_ur && (
+                      <div
+                        dir="rtl"
+                        className="font-urdu text-xl text-slate-900 border-t md:border-t-0 md:border-r border-slate-200 pt-2 md:pt-0 md:pr-3"
+                        dangerouslySetInnerHTML={{ __html: formatMarkdownPreview(formData.question_text_ur) }}
+                      />
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -3463,7 +3988,7 @@ export default function QuestionBankManager({
                       >
                         {activeNonVerbalSubtypes.map((st) => (
                           <option key={st.code} value={st.code}>
-                            {st.icon} {st.title} ({st.title_ur}) {!st.is_system ? "⭐ Custom" : ""}
+                            {st.title} ({st.title_ur}) {!st.is_system ? "⭐ Custom" : ""}
                           </option>
                         ))}
                       </select>
@@ -3496,7 +4021,7 @@ export default function QuestionBankManager({
                             : "bg-white text-slate-600 border border-orange-200 hover:bg-orange-50"
                         }`}
                       >
-                        <span>{st.icon}</span>
+                        {renderSubtypeIcon(st.icon, "w-3.5 h-3.5")}
                         <span>{st.title}</span>
                       </button>
                     ))}
@@ -4111,7 +4636,7 @@ export default function QuestionBankManager({
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-2">
                                 <span className="w-8 h-8 rounded-xl bg-orange-100 text-orange-800 flex items-center justify-center font-black text-sm shrink-0">
-                                  {meta.icon}
+                                  {renderSubtypeIcon(meta.icon, "w-4 h-4")}
                                 </span>
                                 <div>
                                   <h5 className="text-xs font-bold text-orange-950 uppercase tracking-wide flex items-center gap-2">
@@ -4284,7 +4809,7 @@ export default function QuestionBankManager({
                       >
                         {activeVerbalSubtypes.map((st) => (
                           <option key={st.code} value={st.code}>
-                            {st.icon} {st.title} ({st.title_ur}) {!st.is_system ? "⭐ Custom" : ""}
+                            {st.title} ({st.title_ur}) {!st.is_system ? "⭐ Custom" : ""}
                           </option>
                         ))}
                       </select>
@@ -4317,11 +4842,58 @@ export default function QuestionBankManager({
                             : "bg-white text-slate-600 border border-teal-200 hover:bg-teal-50"
                         }`}
                       >
-                        <span>{st.icon}</span>
+                        {renderSubtypeIcon(st.icon, "w-3.5 h-3.5")}
                         <span>{st.title}</span>
                       </button>
                     ))}
                   </div>
+
+                  {/* Direction Group / Question Class Selector */}
+                  {(() => {
+                    const matchingGroups = directionGroups.filter((g) => g.subtype_code === formData.vr_sub_type);
+                    const activeGroup = matchingGroups.find((g) => g.code === formData.vr_group_code);
+                    return (
+                      <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200/80 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label className="text-xs font-extrabold text-indigo-950 flex items-center gap-1.5">
+                            <FileText className="w-3.5 h-3.5 text-indigo-600" />
+                            <span>Direction Group / Question Class:</span>
+                          </label>
+                          <select
+                            value={formData.vr_group_code}
+                            onChange={(e) => setFormData((prev) => ({ ...prev, vr_group_code: e.target.value }))}
+                            className="px-3 py-1.5 bg-white border border-indigo-300 rounded-xl text-xs font-bold text-indigo-950 cursor-pointer"
+                          >
+                            <option value="">-- No Specific Direction Group --</option>
+                            {matchingGroups.map((g) => (
+                              <option key={g.code} value={g.code}>
+                                {g.title} {g.requires_stem === 0 ? "(Stemless / Options Only)" : ""}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        {activeGroup && (
+                          <div className="p-2.5 rounded-lg bg-white border border-indigo-100 text-xs space-y-1">
+                            <p className="text-slate-800 font-medium">
+                              <span className="font-bold text-indigo-700">Directions: </span>
+                              {activeGroup.directions_en}
+                            </p>
+                            {activeGroup.hint_en && (
+                              <p className="text-slate-600 italic">
+                                <span className="font-bold not-italic text-amber-700">Hint: </span>
+                                {activeGroup.hint_en}
+                              </p>
+                            )}
+                            {activeGroup.requires_stem === 0 && (
+                              <p className="text-[11px] font-bold text-amber-700">
+                                Note: This group is stemless — students only see the Directions and Options.
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {/* Contextual Quick Demos per Subtype */}
                   <div className="flex flex-wrap items-center gap-1.5 pt-1">
@@ -4953,7 +5525,7 @@ export default function QuestionBankManager({
                           <>
                             <div className="flex items-center gap-2">
                               <span className="w-8 h-8 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center font-black text-sm shrink-0">
-                                {meta.icon}
+                                {renderSubtypeIcon(meta.icon, "w-4 h-4")}
                               </span>
                               <div>
                                 <h5 className="text-xs font-bold text-teal-950 uppercase tracking-wide flex items-center gap-2">
@@ -5041,32 +5613,49 @@ export default function QuestionBankManager({
                 </div>
               )}
 
-              {/* Explanation & Tags */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-slate-100 pt-3">
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-bold text-slate-600 uppercase">Explanation / Solution Notes</label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveFormulaTarget("explanation");
-                        setIsFormulaDrawerOpen(true);
-                      }}
-                      className="text-[11px] font-bold text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-md flex items-center gap-1 transition shadow-2xs active:scale-95 cursor-pointer"
-                      title="Open Formula Slider for Explanation"
-                    >
-                      <Calculator className="w-3 h-3 text-blue-600" />
-                      <span>Formula Slider</span>
-                    </button>
+              {/* Explanation (Side-by-Side English & Optional Urdu) & Tags */}
+              <div className="space-y-3 border-t border-slate-100 pt-3">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <label className="text-[11px] font-bold text-slate-600 uppercase">Explanation (English)</label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveFormulaTarget("explanation");
+                          setIsFormulaDrawerOpen(true);
+                        }}
+                        className="text-[11px] font-bold text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-md flex items-center gap-1 transition shadow-2xs active:scale-95 cursor-pointer"
+                        title="Open Formula Slider for Explanation"
+                      >
+                        <Calculator className="w-3 h-3 text-blue-600" />
+                        <span>Formula Slider</span>
+                      </button>
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={formData.explanation}
+                      onFocus={() => setActiveFormulaTarget("explanation")}
+                      onChange={(e) => setFormData({ ...formData, explanation: e.target.value })}
+                      placeholder="Step-by-step reasoning shown to students after evaluation."
+                      className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    />
                   </div>
-                  <textarea
-                    rows={2}
-                    value={formData.explanation}
-                    onFocus={() => setActiveFormulaTarget("explanation")}
-                    onChange={(e) => setFormData({ ...formData, explanation: e.target.value })}
-                    placeholder="Step-by-step reasoning shown to students after evaluation."
-                    className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  />
+
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-emerald-700 uppercase block">
+                      Urdu Explanation (Optional • Jameel Noori Nastaleeq)
+                    </label>
+                    <textarea
+                      rows={2}
+                      dir="rtl"
+                      value={formData.explanation_ur}
+                      onFocus={() => setActiveFormulaTarget("explanation_ur")}
+                      onChange={(e) => setFormData({ ...formData, explanation_ur: e.target.value })}
+                      placeholder="اردو وضاحت یہاں لکھیں (اختیاری)..."
+                      className="w-full p-2.5 bg-emerald-50/30 border border-emerald-200 rounded-xl font-urdu text-lg text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    />
+                  </div>
                 </div>
 
                 <div className="space-y-1">
@@ -5473,8 +6062,9 @@ export default function QuestionBankManager({
         isOpen={isBulkImportOpen}
         onClose={() => setIsBulkImportOpen(false)}
         courses={courses}
+        subjects={subjects}
         onImportSuccess={refreshQuestions}
-        defaultType={selectedType}
+        defaultType={selectedType && selectedType !== "all" ? selectedType : (bankMode === "intelligence" ? "verbal_reasoning" : "mcq")}
         onOpenSlicer={() => setIsSlicerModalOpen(true)}
       />
 

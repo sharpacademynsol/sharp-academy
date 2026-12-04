@@ -177,6 +177,41 @@ export async function POST(req: NextRequest) {
   }
 }
 
+// PATCH: Update a Sub-Type (label, label_ur, description, icon, sort_order)
+export async function PATCH(req: NextRequest) {
+  try {
+    await ensureSubtypesTable();
+    const body = (await req.json()) as any;
+    const id = Number(body.id);
+    if (!id) {
+      return NextResponse.json({ error: "Subtype id is required" }, { status: 400 });
+    }
+
+    const label = String(body.label || "").trim();
+    const labelUr = String(body.label_ur || "").trim();
+    const description = String(body.description || "").trim();
+    const icon = String(body.icon || "Sparkles").trim();
+    const sortOrder = body.sort_order !== undefined ? Number(body.sort_order) : undefined;
+
+    if (!label) {
+      return NextResponse.json({ error: "Subtype label is required" }, { status: 400 });
+    }
+
+    await execute(
+      `UPDATE question_subtypes
+       SET label = ?, label_ur = ?, description = ?, icon = ?, sort_order = COALESCE(?, sort_order)
+       WHERE id = ?`,
+      [label, labelUr, description, icon, sortOrder ?? null, id]
+    );
+
+    const updated = await query(`SELECT * FROM question_subtypes WHERE id = ?`, [id]);
+    return NextResponse.json({ success: true, subtype: updated[0] });
+  } catch (err: any) {
+    console.error("[Question Subtypes PATCH Error]", err);
+    return NextResponse.json({ error: err.message || "Failed to update question subtype" }, { status: 500 });
+  }
+}
+
 // DELETE: Delete a Custom User-Defined Sub-Type
 export async function DELETE(req: NextRequest) {
   try {

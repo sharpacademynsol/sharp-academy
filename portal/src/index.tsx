@@ -1410,6 +1410,34 @@ app.get('/courses/:slug', async (c) => {
     ORDER BY m.sort_order ASC
   `).bind(course.id).all();
 
+  let assignedSubjects: any[] = [];
+  try {
+    const subjRes = await db.prepare(`
+      SELECT s.id, s.name, s.code, s.description
+      FROM course_subjects cs
+      JOIN subjects s ON cs.subject_id = s.id
+      WHERE cs.course_id = ? AND s.is_active = 1
+      ORDER BY cs.sort_order ASC, s.name ASC
+    `).bind(course.id).all();
+    const chapRes = await db.prepare(`
+      SELECT sc.*
+      FROM subject_chapters sc
+      JOIN course_subjects cs ON sc.subject_id = cs.subject_id
+      WHERE cs.course_id = ?
+      ORDER BY sc.chapter_number ASC, sc.sort_order ASC
+    `).bind(course.id).all();
+    const chapMap = new Map<number, any[]>();
+    (chapRes.results || []).forEach((ch: any) => {
+      const sid = Number(ch.subject_id);
+      if (!chapMap.has(sid)) chapMap.set(sid, []);
+      chapMap.get(sid)!.push(ch);
+    });
+    assignedSubjects = (subjRes.results || []).map((s: any) => ({
+      ...s,
+      chapters: chapMap.get(Number(s.id)) || []
+    }));
+  } catch {}
+
   const isCadet = course.code === 'CAD-101';
   const isComp = course.code === 'COMP-101';
 
@@ -1472,6 +1500,51 @@ app.get('/courses/:slug', async (c) => {
                 {renderRichText(course.description || course.summary)}
               </div>
             </div>
+
+            {/* Assigned Academic Subjects & Intelligence Banks */}
+            {(assignedSubjects.length > 0 || course.includes_verbal || course.includes_non_verbal) && (
+              <div class="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <h2 class="text-xl font-black text-slate-900 font-heading">Course Subjects &amp; Syllabus Units</h2>
+                  <div class="flex items-center gap-2">
+                    {Boolean(course.includes_verbal) && (
+                      <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-teal-50 text-teal-800 border border-teal-200">
+                        + Verbal Reasoning
+                      </span>
+                    )}
+                    {Boolean(course.includes_non_verbal) && (
+                      <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-orange-50 text-orange-800 border border-orange-200">
+                        + Non-Verbal Intelligence
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {assignedSubjects.map((subj: any) => (
+                    <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+                      <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded bg-blue-600 text-white font-mono text-[10px] font-bold">
+                          {subj.code}
+                        </span>
+                        <h3 class="font-bold text-sm text-slate-900">{subj.name}</h3>
+                      </div>
+                      {subj.chapters.length > 0 ? (
+                        <ul class="space-y-1 text-xs text-slate-600 pl-1">
+                          {subj.chapters.map((ch: any) => (
+                            <li class="flex items-start gap-1.5">
+                              <span class="font-mono text-[10px] font-bold text-indigo-600 mt-0.5">U{ch.chapter_number}</span>
+                              <span>{ch.title}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p class="text-xs text-slate-400">Core subject syllabus included.</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Specialized Training Routine for Cadets or Computer Literacy */}
             {isCadet && (
@@ -1956,6 +2029,18 @@ app.get('/exam/:examId', async (c) => {
 
   let questions = [...((rawQuestions || []) as any[])];
 
+  // 3b. Load Direction Groups (for Verbal / Non-Verbal question classes)
+  const directionGroupMap = new Map<string, any>();
+  try {
+    const { results: dirGroups } = await db.prepare(`
+      SELECT code, title, title_ur, directions_en, directions_ur, hint_en, hint_ur, example_json
+      FROM question_direction_groups
+    `).all();
+    (dirGroups || []).forEach((g: any) => {
+      if (g?.code) directionGroupMap.set(String(g.code), g);
+    });
+  } catch {}
+
   // 4. Anti-Cheating Dynamic Question Shuffling
   let assignedSetCode = "Standard (Set A)";
   let assignedSeatNumber: number | null = null;
@@ -2184,8 +2269,59 @@ app.get('/exam/:examId', async (c) => {
                         </div>
                       </div>
 
-                      {/* Question Statement (High Contrast, KaTeX & Urdu Nastaliq) */}
+                      {/* Inherited Direction Group Banner (if assigned) */}
                       {(() => {
+                        const grp = optData?.group_code ? directionGroupMap.get(String(optData.group_code)) : null;
+                        if (!grp) return null;
+                        let ex: any = null;
+                        try {
+                          if (grp.example_json) ex = JSON.parse(grp.example_json);
+                        } catch {}
+                        return (
+                          <div class="mb-5 p-4 rounded-2xl bg-indigo-50/80 border border-indigo-200 space-y-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                              <span class="px-2.5 py-0.5 rounded-lg bg-indigo-600 text-white text-[11px] font-extrabold uppercase tracking-wider">
+                                Directions
+                              </span>
+                              <span class="text-xs font-bold text-indigo-900">{grp.title}</span>
+                              {grp.title_ur && (
+                                <span dir="rtl" class="font-urdu text-base text-indigo-800">({grp.title_ur})</span>
+                              )}
+                            </div>
+                            <p class="text-sm sm:text-base font-semibold text-indigo-950 leading-relaxed">
+                              {grp.directions_en}
+                            </p>
+                            {grp.directions_ur && (
+                              <p dir="rtl" class="font-urdu text-lg text-indigo-900 leading-loose">
+                                {grp.directions_ur}
+                              </p>
+                            )}
+                            {grp.hint_en && (
+                              <p class="text-xs sm:text-sm text-indigo-800 bg-white/70 px-3 py-1.5 rounded-xl border border-indigo-100">
+                                <span class="font-bold">Hint: </span>{grp.hint_en}
+                              </p>
+                            )}
+                            {ex && (ex.prompt || ex.answer) && (
+                              <details class="text-xs text-indigo-900 pt-1">
+                                <summary class="font-bold cursor-pointer hover:underline select-none">
+                                  View Example
+                                </summary>
+                                <div class="mt-2 p-2.5 rounded-xl bg-white border border-indigo-100 space-y-1">
+                                  {ex.prompt && <div class="font-bold">{ex.prompt}</div>}
+                                  {Array.isArray(ex.options) && ex.options.length > 0 && (
+                                    <div class="text-slate-600">Options: {ex.options.join(" | ")}</div>
+                                  )}
+                                  {ex.answer && <div class="font-bold text-emerald-700">Answer: {ex.answer}</div>}
+                                  {ex.explanation && <div class="text-slate-500">{ex.explanation}</div>}
+                                </div>
+                              </details>
+                            )}
+                          </div>
+                        );
+                      })()}
+
+                      {/* Question Statement (High Contrast, KaTeX & Urdu Nastaliq) */}
+                      {q.question_text && (() => {
                         const isRtl = isRTLText(q.question_text);
                         const isUrdu = isUrduText(q.question_text);
                         const fontClass = isRtl 
@@ -3937,6 +4073,19 @@ app.get('/portal/lms/course/:courseId', async (c) => {
     isCompleted = Boolean(prog?.is_completed);
   }
 
+  // 6. Course Assigned Subjects & Units
+  let lmsSubjects: any[] = [];
+  try {
+    const sRes = await db.prepare(`
+      SELECT s.id, s.name, s.code
+      FROM course_subjects cs
+      JOIN subjects s ON cs.subject_id = s.id
+      WHERE cs.course_id = ? AND s.is_active = 1
+      ORDER BY cs.sort_order ASC, s.name ASC
+    `).bind(courseId).all();
+    lmsSubjects = sRes.results || [];
+  } catch {}
+
   return c.html(
     <Layout title={`Classroom: ${course.title} | Sharp Academy LMS`}>
       <div class="bg-slate-900 text-white py-4 px-6 border-b border-slate-800 flex items-center justify-between">
@@ -3956,6 +4105,26 @@ app.get('/portal/lms/course/:courseId', async (c) => {
       <div class="max-w-7xl mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Left 2 Cols: Video Player & Lecture Content */}
         <div class="lg:col-span-2 space-y-6">
+          {(lmsSubjects.length > 0 || course.includes_verbal || course.includes_non_verbal) && (
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center gap-2">
+              <span class="text-[11px] font-black uppercase tracking-wider text-slate-500 mr-1">Enrolled Subjects:</span>
+              {lmsSubjects.map((s: any) => (
+                <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 text-xs font-bold">
+                  {s.code}: {s.name}
+                </span>
+              ))}
+              {Boolean(course.includes_verbal) && (
+                <span class="px-2.5 py-1 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 text-xs font-bold">
+                  Verbal Reasoning
+                </span>
+              )}
+              {Boolean(course.includes_non_verbal) && (
+                <span class="px-2.5 py-1 rounded-lg bg-orange-50 text-orange-800 border border-orange-200 text-xs font-bold">
+                  Non-Verbal Intelligence
+                </span>
+              )}
+            </div>
+          )}
           {currentLesson ? (
             <div>
               {/* Media Player Box */}

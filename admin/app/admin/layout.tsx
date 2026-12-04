@@ -14,12 +14,16 @@ import {
   Settings, 
   Database,
   Globe,
-  ExternalLink 
+  ExternalLink,
+  BookOpen,
+  Layers
 } from "lucide-react";
 
 const navItems = [
   { name: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
   { name: "Courses & Programs", href: "/admin/courses", icon: GraduationCap },
+  { name: "Subjects & Chapters", href: "/admin/subjects", icon: BookOpen },
+  { name: "Question Types & Subtypes", href: "/admin/question-types", icon: Layers },
   { name: "Batches & Schedules", href: "/admin/batches", icon: CalendarDays },
   { name: "Students Directory", href: "/admin/students", icon: Users },
   { name: "Admissions Pipeline", href: "/admin/registrations", icon: ClipboardCheck },
@@ -38,7 +42,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <div className="flex min-h-screen bg-slate-100 print:block print:bg-white print:min-h-0 print:p-0 print:m-0">
       {/* Sidebar (Hidden on Print) */}
-      <aside className="w-64 bg-slate-900 text-white flex flex-col shrink-0 border-r border-slate-800 print:hidden">
+      <aside className="w-56 bg-slate-900 text-white flex flex-col shrink-0 border-r border-slate-800 print:hidden">
         <div className="p-6 border-b border-slate-800 flex items-center gap-3">
           <div className="w-10 h-10 bg-white rounded-xl p-1 flex items-center justify-center shadow-md border border-white/20 shrink-0">
             <img src="/images/logo.png" alt="Sharp Academy Crest" className="w-full h-full object-contain" />
@@ -85,7 +89,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
       {/* Main Area */}
       <div className="flex-1 flex flex-col min-w-0 print:block print:w-full print:p-0 print:m-0">
-        <header className="h-16 bg-white border-b border-slate-200 px-8 flex items-center justify-between print:hidden">
+        <header className="h-14 bg-white border-b border-slate-200 px-5 flex items-center justify-between print:hidden">
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Academic Term:</span>
             <span className="text-xs font-extrabold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-md">Fall 2026 Session</span>
@@ -104,7 +108,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
         </header>
 
-        <main className="flex-1 p-8 overflow-y-auto print:p-0 print:m-0 print:overflow-visible print:w-full print:block">
+        <main className="flex-1 p-4 lg:p-5 overflow-y-auto print:p-0 print:m-0 print:overflow-visible print:w-full print:block">
           {children}
         </main>
       </div>

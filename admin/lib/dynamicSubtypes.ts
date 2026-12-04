@@ -392,3 +392,145 @@ export function getSubtypeMeta(
     icon: parentType === "verbal_reasoning" ? "BrainCircuit" : "Layers"
   };
 }
+
+export interface QuestionDirectionExample {
+  prompt?: string;
+  options?: string[];
+  answer?: string;
+  explanation?: string;
+}
+
+export interface QuestionDirectionGroup {
+  id?: number;
+  parent_type: "non_verbal" | "verbal_reasoning";
+  subtype_code: string;
+  code: string;
+  title: string;
+  title_ur: string;
+  directions_en: string;
+  directions_ur: string;
+  hint_en?: string;
+  hint_ur?: string;
+  example_json?: string;
+  requires_stem: number; // 1 = question stem required, 0 = stemless (options only)
+  is_system?: number;
+  sort_order?: number;
+  question_count?: number;
+}
+
+export const BUILTIN_DIRECTION_GROUPS: QuestionDirectionGroup[] = [
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "word_formation",
+    code: "wf_cannot_form",
+    title: "Word Cannot Be Formed",
+    title_ur: "الفاظ جو نہ بن سکیں",
+    directions_en: "Find one of the four words given that cannot be formed from the letters of the word in capital letters.",
+    directions_ur: "دیئے گئے چار الفاظ میں سے وہ لفظ تلاش کریں جو بڑے حروف میں لکھے گئے لفظ کے حروف سے نہیں بنایا جا سکتا۔",
+    example_json: JSON.stringify({
+      prompt: "OTHERWISE",
+      options: ["there", "three", "wiser", "sense"],
+      answer: "(d) sense",
+      explanation: "The letter 'n' is not present in OTHERWISE."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "word_formation",
+    code: "wf_can_form",
+    title: "Word Can Be Formed",
+    title_ur: "الفاظ جو بنائے جا سکیں",
+    directions_en: "Find the word formed with the letters from the word in capital letters. The letters may be used as many times as they appear in the word.",
+    directions_ur: "بڑے حروف میں دیئے گئے لفظ کے حروف استعمال کرتے ہوئے بننے والا درست لفظ منتخب کریں۔ حروف اتنی ہی بار استعمال ہو سکتے ہیں جتنی بار وہ اصل لفظ میں موجود ہیں۔",
+    example_json: JSON.stringify({
+      prompt: "THERMOMETER",
+      options: ["moment", "trees", "therefore", "theme"],
+      answer: "(d) theme",
+      explanation: "All letters of 'theme' appear in THERMOMETER with sufficient frequency."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "word_formation",
+    code: "wf_bridging_word",
+    title: "Insert Bridging Word",
+    title_ur: "درمیانی ربط والا لفظ درج کریں",
+    directions_en: "Insert the word that completes the first word and begins the second.",
+    directions_ur: "وہ لفظ درج کریں جو پہلے لفظ کو مکمل کرے اور دوسرے لفظ کا آغاز بنے۔",
+    example_json: JSON.stringify({
+      prompt: "WEAT ( ) MIT",
+      options: ["HER"],
+      answer: "HER",
+      explanation: "HER completes the first word WEATHER and begins the second HERMIT."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "sequence_test",
+    code: "letter_change_series",
+    title: "Letter-Change Word Pair Series",
+    title_ur: "حروف کی تبدیلی سے الفاظ کا تسلسل",
+    directions_en: "The second word in each pair is made from the first by changing one or more letters. Select the word to complete each series.",
+    directions_ur: "ہر جوڑے میں دوسرا لفظ پہلے لفظ کے ایک یا زیادہ حروف تبدیل کر کے بنایا گیا ہے۔ سلسلہ مکمل کرنے کے لیے درست لفظ منتخب کریں۔",
+    example_json: JSON.stringify({
+      prompt: "(boy : bay) (bottles : battles) (top : ?)",
+      options: ["what", "who", "tap", "hay"],
+      answer: "(c) tap",
+      explanation: "'o' is replaced by 'a'."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "word_formation",
+    code: "kangaroo_word",
+    title: "Kangaroo Word Selection",
+    title_ur: "کینگرو لفظ کا انتخاب",
+    directions_en: "Given below are groups of few words. Observe the words carefully and tick the choice that contains the Kangaroo word.",
+    directions_ur: "نیچے چند الفاظ کے گروپ دیئے گئے ہیں۔ الفاظ کا بغور مشاہدہ کریں اور اس اختیار پر نشان لگائیں جس میں کینگرو لفظ موجود ہے۔",
+    hint_en: "A Kangaroo word carries within it a smaller synonym of the original word in the normal sequence. For example, the word 'existence' carries within it the word 'exist' which is its smaller synonymous word.",
+    hint_ur: "کینگرو لفظ اپنے اندر اسی ترتیب میں اپنے ہم معنی ایک چھوٹے لفظ کو سموئے ہوتا ہے، مثلاً 'existence' میں 'exist' موجود ہے۔",
+    example_json: JSON.stringify({
+      prompt: "existence → exist",
+      options: ["Instruction", "Instructor", "Institute", "Integer"],
+      answer: "(c) Institute",
+      explanation: "Institute contains a smaller synonymous root in sequence."
+    }),
+    requires_stem: 0
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "classification_odd_man_out",
+    code: "general_word",
+    title: "Identify the General Word",
+    title_ur: "عمومی یا گروہی لفظ کی شناخت",
+    directions_en: "Some words are related because they belong to the same group or class. The name of the group to which all the words belong is the general word. In the following questions, identify the general word:",
+    directions_ur: "چند الفاظ آپس میں جڑے ہوتے ہیں کیونکہ وہ ایک ہی گروہ یا جماعت سے تعلق رکھتے ہیں۔ اس گروہ کا نام عمومی لفظ کہلاتا ہے۔ درج ذیل سوالات میں عمومی لفظ کی شناخت کریں:",
+    example_json: JSON.stringify({
+      prompt: "(Options only)",
+      options: ["vehicle", "bus", "lorry", "train", "car"],
+      answer: "(a) vehicle",
+      explanation: "All others are vehicles. So 'vehicle' is the general word."
+    }),
+    requires_stem: 0
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "commonsense_test",
+    code: "sentence_completion_always",
+    title: "Logical Necessity Sentence Completion",
+    title_ur: "لازمی جزو سے جملہ مکمل کریں",
+    directions_en: "Select the appropriate word from the choices to complete the sentence.",
+    directions_ur: "جملہ مکمل کرنے کے لیے دیئے گئے اختیارات میں سے موزوں ترین لفظ منتخب کریں۔",
+    example_json: JSON.stringify({
+      prompt: "A mother always has a:",
+      options: ["husband", "father", "beauty", "child"],
+      answer: "(d) child",
+      explanation: "By definition, a mother always has a child."
+    }),
+    requires_stem: 1
+  }
+];

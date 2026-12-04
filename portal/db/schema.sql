@@ -69,12 +69,49 @@ CREATE TABLE IF NOT EXISTS courses (
   discount_fee_pkr INTEGER,
   is_featured INTEGER NOT NULL DEFAULT 0,
   is_active INTEGER NOT NULL DEFAULT 1,
+  includes_verbal INTEGER NOT NULL DEFAULT 0,
+  includes_non_verbal INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (category_id) REFERENCES course_categories(id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_courses_category_active ON courses(category_id, is_active);
+
+CREATE TABLE IF NOT EXISTS subjects (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  code TEXT NOT NULL UNIQUE,
+  description TEXT,
+  color TEXT NOT NULL DEFAULT 'blue',
+  is_active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS subject_chapters (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  subject_id INTEGER NOT NULL,
+  chapter_number INTEGER NOT NULL DEFAULT 1,
+  title TEXT NOT NULL,
+  summary TEXT,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_subject_chapters_subject ON subject_chapters(subject_id, sort_order);
+
+CREATE TABLE IF NOT EXISTS course_subjects (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  course_id INTEGER NOT NULL,
+  subject_id INTEGER NOT NULL,
+  is_compulsory INTEGER NOT NULL DEFAULT 1,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE CASCADE,
+  FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE,
+  UNIQUE(course_id, subject_id)
+);
 
 CREATE TABLE IF NOT EXISTS course_modules (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -194,6 +231,8 @@ CREATE TABLE IF NOT EXISTS exams (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   course_id INTEGER NOT NULL,
   batch_id INTEGER,
+  subject_id INTEGER,
+  chapter_id INTEGER,
   title TEXT NOT NULL,
   exam_type TEXT NOT NULL CHECK (exam_type IN ('quiz', 'midterm', 'final', 'practice_mock')),
   duration_minutes INTEGER NOT NULL DEFAULT 60,
@@ -210,30 +249,40 @@ CREATE TABLE IF NOT EXISTS exams (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (course_id) REFERENCES courses(id),
   FOREIGN KEY (batch_id) REFERENCES batches(id),
+  FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE SET NULL,
+  FOREIGN KEY (chapter_id) REFERENCES subject_chapters(id) ON DELETE SET NULL,
   FOREIGN KEY (created_by) REFERENCES users(id)
 );
 
 CREATE TABLE IF NOT EXISTS question_bank (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  course_id INTEGER NOT NULL,
+  course_id INTEGER,
+  subject_id INTEGER,
+  chapter_id INTEGER,
   topic TEXT,
   difficulty TEXT NOT NULL DEFAULT 'medium' CHECK (difficulty IN ('easy', 'medium', 'hard')),
   question_text TEXT NOT NULL,
+  question_text_ur TEXT,
   question_type TEXT NOT NULL,
   marks INTEGER NOT NULL DEFAULT 10,
   options_json TEXT,
   correct_answer TEXT NOT NULL,
   explanation TEXT,
+  explanation_ur TEXT,
   tags TEXT,
   usage_count INTEGER NOT NULL DEFAULT 0,
   created_by INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (course_id) REFERENCES courses(id),
+  FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE SET NULL,
+  FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE SET NULL,
+  FOREIGN KEY (chapter_id) REFERENCES subject_chapters(id) ON DELETE SET NULL,
   FOREIGN KEY (created_by) REFERENCES users(id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_qb_course_type ON question_bank(course_id, question_type);
+CREATE INDEX IF NOT EXISTS idx_qb_subject_chapter ON question_bank(subject_id, chapter_id, question_type);
+CREATE INDEX IF NOT EXISTS idx_qb_type ON question_bank(question_type);
 CREATE INDEX IF NOT EXISTS idx_qb_difficulty ON question_bank(difficulty);
 
 CREATE TABLE IF NOT EXISTS custom_shapes (

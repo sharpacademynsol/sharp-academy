@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as any;
-    const { course_id, title, exam_type, duration, total_marks, pass_marks, questions } = body;
+    const { course_id, subject_id, chapter_id, title, exam_type, duration, total_marks, pass_marks, questions } = body;
 
     if (!title || !course_id) {
       return NextResponse.json({ error: "Title and Course are required" }, { status: 400 });
@@ -15,9 +15,18 @@ export async function POST(req: NextRequest) {
     const safeExamType = validExamTypes.includes(exam_type) ? exam_type : "quiz";
 
     const examRes = await execute(`
-      INSERT INTO exams (course_id, title, exam_type, duration_minutes, total_marks, passing_marks, is_published, created_by)
-      VALUES (?, ?, ?, ?, ?, ?, 1, 1)
-    `, [course_id, title, safeExamType, duration || 45, total_marks || 100, pass_marks || 50]);
+      INSERT INTO exams (course_id, subject_id, chapter_id, title, exam_type, duration_minutes, total_marks, passing_marks, is_published, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1)
+    `, [
+      course_id,
+      subject_id ? Number(subject_id) : null,
+      chapter_id ? Number(chapter_id) : null,
+      title,
+      safeExamType,
+      duration || 45,
+      total_marks || 100,
+      pass_marks || 50
+    ]);
 
     let examId = examRes.lastInsertRowid;
 

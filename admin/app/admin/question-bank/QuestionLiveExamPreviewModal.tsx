@@ -225,12 +225,30 @@ export function QuestionLiveExamPreviewModal({
               </span>
             </div>
 
-            <div
-              className="text-base sm:text-lg font-bold text-slate-900 leading-relaxed font-sans"
-              dangerouslySetInnerHTML={{
-                __html: formatMarkdownPreview(question?.question_text || "")
-              }}
-            />
+            {question?.question_text_ur ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                <div
+                  className="text-base sm:text-lg font-bold text-slate-900 leading-relaxed font-sans"
+                  dangerouslySetInnerHTML={{
+                    __html: formatMarkdownPreview(question?.question_text || "")
+                  }}
+                />
+                <div
+                  dir="rtl"
+                  className="font-urdu text-2xl sm:text-3xl text-slate-900 leading-relaxed bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-200/80"
+                  dangerouslySetInnerHTML={{
+                    __html: formatMarkdownPreview(question.question_text_ur)
+                  }}
+                />
+              </div>
+            ) : (
+              <div
+                className="text-base sm:text-lg font-bold text-slate-900 leading-relaxed font-sans"
+                dangerouslySetInnerHTML={{
+                  __html: formatMarkdownPreview(question?.question_text || "")
+                }}
+              />
+            )}
           </div>
 
           {/* ======================================================= */}
@@ -580,18 +598,36 @@ export function QuestionLiveExamPreviewModal({
           {/* ======================================================= */}
           {/* STEP-BY-STEP EXPLANATION (REVEALABLE)                   */}
           {/* ======================================================= */}
-          {showSolutionKey && question?.explanation && (
+          {showSolutionKey && (question?.explanation || question?.explanation_ur) && (
             <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-r from-amber-50/90 via-orange-50/40 to-white border border-amber-200 shadow-xs space-y-2">
               <div className="flex items-center gap-2 text-amber-900 font-extrabold text-xs uppercase tracking-wider">
                 <Sparkles className="w-4 h-4 text-amber-600" />
                 <span>Step-by-Step Logic & Explanation / حل کی تفصیلی وضاحت:</span>
               </div>
-              <div
-                className="text-xs sm:text-sm font-medium text-slate-800 leading-relaxed pl-6"
-                dangerouslySetInnerHTML={{
-                  __html: formatMarkdownPreview(question.explanation)
-                }}
-              />
+              {question?.explanation_ur ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pl-6">
+                  <div
+                    className="text-xs sm:text-sm font-medium text-slate-800 leading-relaxed"
+                    dangerouslySetInnerHTML={{
+                      __html: formatMarkdownPreview(question?.explanation || "")
+                    }}
+                  />
+                  <div
+                    dir="rtl"
+                    className="font-urdu text-xl text-slate-900 leading-relaxed border-t md:border-t-0 md:border-r border-amber-200 pt-2 md:pt-0 md:pr-4"
+                    dangerouslySetInnerHTML={{
+                      __html: formatMarkdownPreview(question.explanation_ur)
+                    }}
+                  />
+                </div>
+              ) : (
+                <div
+                  className="text-xs sm:text-sm font-medium text-slate-800 leading-relaxed pl-6"
+                  dangerouslySetInnerHTML={{
+                    __html: formatMarkdownPreview(question?.explanation || "")
+                  }}
+                />
+              )}
             </div>
           )}
 
