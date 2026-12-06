@@ -382,8 +382,12 @@ export default function NonVerbalSlicerModal({
 
   // Generate Sliced Figures whenever boxes or canvas change
   const refreshSlicedThumbnails = useCallback(() => {
-    if (!enhancedCanvasRef.current || boxes.length === 0 || isDraggingRef.current) return;
-    const canvas = enhancedCanvasRef.current;
+    const activeCanvas =
+      previewMode === "original" && rawCanvasRef.current
+        ? rawCanvasRef.current
+        : enhancedCanvasRef.current;
+    if (!activeCanvas || boxes.length === 0 || isDraggingRef.current) return;
+    const canvas = activeCanvas;
     // Step 2 preview uses lightweight 128px output to keep CPU load at 0% during interactive box editing
     // Step 3 uses high-quality 256px output for crisp review & final LMS import
     const targetOutputSize = currentStep === 2 ? 128 : 256;
@@ -406,7 +410,7 @@ export default function NonVerbalSlicerModal({
       });
 
     setSlicedThumbnails(thumbs);
-  }, [boxes, currentStep, enhConfig.paddingPercent, enhConfig.makeSquare]);
+  }, [boxes, currentStep, enhConfig.paddingPercent, enhConfig.makeSquare, previewMode]);
 
   useEffect(() => {
     if (currentStep !== 2 && currentStep !== 3) return;
@@ -754,10 +758,14 @@ export default function NonVerbalSlicerModal({
 
   // Render Box Editor on HTML5 Canvas
   useEffect(() => {
-    if (currentStep !== 2 || !editorCanvasRef.current || !enhancedCanvasRef.current) return;
+    const activeSource =
+      previewMode === "original" && rawCanvasRef.current
+        ? rawCanvasRef.current
+        : enhancedCanvasRef.current;
+    if (currentStep !== 2 || !editorCanvasRef.current || !activeSource) return;
 
     const canvas = editorCanvasRef.current;
-    const srcCanvas = enhancedCanvasRef.current;
+    const srcCanvas = activeSource;
 
     // Guard canvas reallocation to prevent thrashing GPU buffer
     if (canvas.width !== srcCanvas.width || canvas.height !== srcCanvas.height) {
@@ -891,7 +899,7 @@ export default function NonVerbalSlicerModal({
       }
       ctx.setLineDash([]);
     }
-  }, [boxes, selectedBoxId, currentStep, stripDraft]);
+  }, [boxes, selectedBoxId, currentStep, stripDraft, previewMode]);
 
   // Selected Box actions
   const handleChangeRole = (role: BoxRole) => {
@@ -2529,11 +2537,41 @@ export default function NonVerbalSlicerModal({
                     )}
                   </div>
 
-                  {enhancedCanvasRef.current && (
-                    <span className="text-[10px] font-mono text-slate-400">
-                      Scan: {enhancedCanvasRef.current.width} × {enhancedCanvasRef.current.height} px
-                    </span>
-                  )}
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-bold uppercase text-slate-500">Source:</span>
+                      <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewMode("enhanced")}
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                            previewMode !== "original"
+                              ? "bg-slate-800 text-white shadow-2xs"
+                              : "text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          Enhanced B&amp;W
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewMode("original")}
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-bold transition cursor-pointer ${
+                            previewMode === "original"
+                              ? "bg-orange-600 text-white shadow-2xs"
+                              : "text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          Original Color
+                        </button>
+                      </div>
+                    </div>
+
+                    {enhancedCanvasRef.current && (
+                      <span className="text-[10px] font-mono text-slate-400">
+                        Scan: {enhancedCanvasRef.current.width} × {enhancedCanvasRef.current.height} px
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {/* Canvas Viewport */}

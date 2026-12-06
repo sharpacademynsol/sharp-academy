@@ -1814,7 +1814,7 @@ export default function QuestionBankManager({
 
     if (q.question_type === "mcq" && Array.isArray(optData)) {
       return (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 text-xs">
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${optData.length >= 5 ? "lg:grid-cols-5" : "lg:grid-cols-4"} gap-2 mt-3 text-xs`}>
           {optData.map((opt: any) => {
             const isCorrect = String(opt.id) === String(q.correct_answer);
             return (
@@ -1900,8 +1900,14 @@ export default function QuestionBankManager({
       const isMatrix = subType === "matrix" || subType.includes("matrix");
       const isSequenceOrGeneral = !isAnalogy && !isMatrix && (problemImages.length > 0 || Boolean(q.image_url));
 
+      const hasProblemSection = isSequenceOrGeneral || subType === "analogy" || subType === "matrix";
+
       return (
-        <div className="mt-3 space-y-3 bg-slate-50/80 p-3.5 rounded-2xl border border-slate-200/90">
+        <div className="mt-3 bg-slate-50/80 p-3.5 rounded-2xl border border-slate-200/90">
+          <div className={hasProblemSection && options.length > 0 ? "grid grid-cols-1 xl:grid-cols-12 gap-4 items-start" : "space-y-3"}>
+            {/* LEFT COLUMN: PROBLEM SEQUENCE / STIMULUS / ANALOGY / MATRIX */}
+            {hasProblemSection && (
+              <div className={options.length > 0 ? "xl:col-span-6 min-w-0" : ""}>
           {/* PROBLEM SEQUENCE / STIMULUS STRIP */}
           {isSequenceOrGeneral && (() => {
             const isSequence =
@@ -2061,29 +2067,33 @@ export default function QuestionBankManager({
             </div>
           )}
 
-          {/* CHOICES GRID */}
-          {options.length > 0 && (
-            <div>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                Choices (Correct highlighted):
-              </span>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {options.map((opt: any) => {
-                  const isCorrect = String(opt.id) === String(q.correct_answer);
-                  return (
-                    <div key={opt.id} className={`p-2 rounded-xl border flex flex-col items-center gap-1 text-center ${
-                      isCorrect ? "bg-emerald-50 border-emerald-300 ring-2 ring-emerald-500/20" : "bg-white border-slate-200"
-                    }`}>
-                      <span className={`w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center ${
-                        isCorrect ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"
-                      }`}>{opt.label || opt.id}</span>
-                      <img src={opt.image_url} alt={opt.label} className="w-10 h-10 object-contain my-1" />
-                    </div>
-                  );
-                })}
               </div>
-            </div>
-          )}
+            )}
+
+            {/* RIGHT COLUMN: CHOICES GRID */}
+            {options.length > 0 && (
+              <div className={hasProblemSection ? "xl:col-span-6 min-w-0 xl:border-l xl:border-slate-200/80 xl:pl-4" : ""}>
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1.5">
+                  Choices (Correct highlighted):
+                </span>
+                <div className={`grid grid-cols-2 ${options.length >= 5 ? "sm:grid-cols-5" : options.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-4"} gap-2`}>
+                  {options.map((opt: any) => {
+                    const isCorrect = String(opt.id) === String(q.correct_answer);
+                    return (
+                      <div key={opt.id} className={`p-2 rounded-xl border flex flex-col items-center gap-1 text-center ${
+                        isCorrect ? "bg-emerald-50 border-emerald-300 ring-2 ring-emerald-500/20" : "bg-white border-slate-200"
+                      }`}>
+                        <span className={`w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center ${
+                          isCorrect ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"
+                        }`}>{opt.label || opt.id}</span>
+                        <img src={opt.image_url} alt={opt.label} className="w-12 h-12 object-contain my-0.5" />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       );
     }
@@ -2238,7 +2248,7 @@ export default function QuestionBankManager({
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
                 Choices (Correct highlighted):
               </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <div className={`grid grid-cols-1 sm:grid-cols-2 ${options.length >= 5 ? "lg:grid-cols-5" : "lg:grid-cols-4"} gap-2.5`}>
                 {options.map((opt: any) => {
                   const isCorrect = String(opt.id) === String(q.correct_answer);
                   return (
