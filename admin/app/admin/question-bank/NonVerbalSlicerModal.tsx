@@ -71,6 +71,7 @@ export interface NonVerbalSlicerModalProps {
     difficulty: "easy" | "medium" | "hard";
   }) => void;
   initialCourseId?: string;
+  exampleMode?: boolean;
 }
 
 type WizardStep = 1 | 2 | 3; // 1: Image Cleanup & Enhance, 2: Interactive Grid Slicer, 3: Review & Importer
@@ -81,7 +82,8 @@ export default function NonVerbalSlicerModal({
   courses,
   onImportSuccess,
   onApplyToManualEditor,
-  initialCourseId
+  initialCourseId,
+  exampleMode = false
 }: NonVerbalSlicerModalProps) {
   // Wizard Navigation
   const [currentStep, setCurrentStep] = useState<WizardStep>(1);
@@ -2634,34 +2636,34 @@ export default function NonVerbalSlicerModal({
           )}
 
           {/* ====================================================== */}
-          {/* STEP 3: QUESTION REVIEW, BILINGUAL METADATA & IMPORT    */}
+          {/* STEP 3: CLEAN SINGLE-COLUMN VISUAL REVIEW & ATTACH     */}
           {/* ====================================================== */}
           {currentStep === 3 && (
-            <div className="flex-1 flex flex-col lg:flex-row overflow-hidden bg-slate-50/50">
-              
-              {/* Left Column: Visual Question Preview */}
-              <div className="flex-1 p-6 overflow-y-auto space-y-6">
-                
+            <div className="flex-1 overflow-y-auto bg-slate-50/50 p-5 sm:p-6">
+              <div className="max-w-5xl mx-auto space-y-5">
                 {/* Visual Preview Card */}
                 <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-5">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                     <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-1 rounded-lg bg-orange-50 text-orange-700 border border-orange-200 text-xs font-bold uppercase tracking-wider">
+                      <span className="px-3 py-1 rounded-lg bg-orange-50 text-orange-700 border border-orange-200 text-xs font-bold uppercase tracking-wider">
                         Non-Verbal: {activePreset.name}
                       </span>
-                      <span className="text-xs text-slate-400 font-medium">
-                        Marks: {marks}
-                      </span>
+                      {targetBoxItem && (
+                        <label className="flex items-center gap-1.5 text-xs text-amber-900 font-semibold cursor-pointer bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
+                          <input
+                            type="checkbox"
+                            checked={useSlicedTargetImage}
+                            onChange={(e) => setUseSlicedTargetImage(e.target.checked)}
+                            className="rounded border-amber-300 text-orange-600 focus:ring-orange-500"
+                          />
+                          <span>Use Sliced &apos;?&apos; Image</span>
+                        </label>
+                      )}
                     </div>
 
-                    <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
+                    <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-lg">
                       Correct Answer: Option {correctOptionLabel}
                     </span>
-                  </div>
-
-                  {/* Question Statement Display */}
-                  <div className="text-sm font-semibold text-slate-800 leading-relaxed bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                    {questionStatement}
                   </div>
 
                   {/* Dynamic Problem Sequence Figures Row with Interactive Target (?) Slot */}
@@ -2886,195 +2888,70 @@ export default function NonVerbalSlicerModal({
                     </div>
                   </div>
 
-                  {/* Explanation Preview */}
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-1">
-                    <span className="font-bold text-slate-900 block">Explanation & Logic:</span>
-                    <p className="leading-relaxed">{explanation}</p>
-                  </div>
-                </div>
-
-              </div>
-
-              {/* Right Column: Metadata & Destination Importer Actions */}
-              <aside className="w-full lg:w-96 p-6 border-t lg:border-t-0 lg:border-l border-slate-200 bg-white overflow-y-auto space-y-5 shrink-0 shadow-lg">
-                <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider border-b border-slate-100 pb-2">
-                  Question Details & Target LMS
-                </h3>
-
-                {/* Course Selection */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700">Course</label>
-                  <select
-                    value={courseId}
-                    onChange={(e) => setCourseId(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-orange-500"
-                  >
-                    {courses.map((c) => (
-                      <option key={c.id} value={String(c.id)}>
-                        {c.code} - {c.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Subtype Selection */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-slate-700">Non-Verbal Sub-Type Category</label>
-                  <select
-                    value={selectedPresetId}
-                    onChange={(e) => handleSelectPreset(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-orange-500"
-                  >
-                    {LAYOUT_PRESETS.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Target (?) Slot Positioning Control */}
-                <div className="p-3 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-amber-900">
-                      Target (?) Sequence Placement
-                    </label>
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-900">
-                      Slot {effectiveTargetSlot + 1}
-                    </span>
-                  </div>
-
-                  <select
-                    value={effectiveTargetSlot}
-                    onChange={(e) => setTargetSlotIndex(Number(e.target.value))}
-                    className="w-full px-3 py-1.5 rounded-xl border border-amber-300 bg-white text-xs font-bold text-amber-900 focus:outline-none focus:ring-1 focus:ring-amber-500 cursor-pointer"
-                  >
-                    <option value={problemBoxesList.length}>At End (Slot {problemBoxesList.length + 1})</option>
-                    {problemBoxesList.map((_, pIdx) => (
-                      <option key={pIdx} value={pIdx}>
-                        Slot {pIdx + 1} {pIdx === 0 ? "(At Start)" : `(After Fig ${pIdx})`}
-                      </option>
-                    ))}
-                  </select>
-
-                  {targetBoxItem && (
-                    <label className="flex items-center gap-2 pt-1 text-xs text-amber-900 font-semibold cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={useSlicedTargetImage}
-                        onChange={(e) => setUseSlicedTargetImage(e.target.checked)}
-                        className="rounded border-amber-300 text-orange-600 focus:ring-orange-500"
-                      />
-                      <span>Use Sliced '?' Image (from Canvas)</span>
-                    </label>
-                  )}
-                </div>
-
-                {/* Topic & Difficulty */}
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-700">Topic</label>
-                    <input
-                      type="text"
-                      value={topic}
-                      onChange={(e) => setTopic(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-orange-500"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="text-xs font-bold text-slate-700">Difficulty</label>
-                    <select
-                      value={difficulty}
-                      onChange={(e) => setDifficulty(e.target.value as any)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-orange-500"
-                    >
-                      <option value="easy">Easy</option>
-                      <option value="medium">Medium</option>
-                      <option value="hard">Hard</option>
-                    </select>
-                  </div>
-                </div>
-
-                {/* Question Statement Input */}
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">
-                    Question Statement (Urdu & English)
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={questionStatement}
-                    onChange={(e) => setQuestionStatement(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-orange-500"
-                  />
-                </div>
-
-                {/* Explanation Input */}
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700">
-                    Step-by-Step Explanation
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={explanation}
-                    onChange={(e) => setExplanation(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium focus:outline-none focus:ring-1 focus:ring-orange-500"
-                  />
                 </div>
 
                 {/* Feedback Banners */}
                 {submitSuccessMsg && (
-                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
+                  <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                     <span>{submitSuccessMsg}</span>
                   </div>
                 )}
                 {submitErrorMsg && (
-                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
+                  <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
                     <span>{submitErrorMsg}</span>
                   </div>
                 )}
 
-                {/* Action Buttons: 3 Integration Routes */}
-                <div className="space-y-2 pt-2 border-t border-slate-200">
-                  
-                  {/* Action 1: Save Directly to Question Bank */}
-                  <button
-                    type="button"
-                    onClick={handleSaveToQuestionBank}
-                    disabled={isSubmitting}
-                    className="w-full py-3 rounded-2xl bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md active:scale-95 transition cursor-pointer"
-                  >
-                    <Save className="w-4 h-4" />
-                    <span>{isSubmitting ? "Uploading Assets & Saving..." : "Save Directly to Question Bank"}</span>
-                  </button>
+                {/* Single-Column Action Bar */}
+                <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center justify-end gap-3">
+                  {exampleMode ? (
+                    onApplyToManualEditor && (
+                      <button
+                        type="button"
+                        onClick={handleApplyToManualEditor}
+                        className="px-6 py-3 rounded-2xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md active:scale-95 transition cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>Attach Example to Direction Group</span>
+                      </button>
+                    )
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleExportToExcel}
+                        className="px-4 py-2.5 rounded-2xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                      >
+                        <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                        <span>Export as Excel (.xlsx)</span>
+                      </button>
 
-                  {/* Action 2: Attach to Open Manual Editor */}
-                  {onApplyToManualEditor && (
-                    <button
-                      type="button"
-                      onClick={handleApplyToManualEditor}
-                      className="w-full py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
-                    >
-                      <Layers className="w-4 h-4 text-slate-600" />
-                      <span>Attach to Active Question Editor</span>
-                    </button>
+                      {onApplyToManualEditor && (
+                        <button
+                          type="button"
+                          onClick={handleApplyToManualEditor}
+                          className="px-5 py-2.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer shadow-sm"
+                        >
+                          <Layers className="w-4 h-4" />
+                          <span>Attach to Active Question Editor</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={handleSaveToQuestionBank}
+                        disabled={isSubmitting}
+                        className="px-5 py-2.5 rounded-2xl bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md active:scale-95 transition cursor-pointer"
+                      >
+                        <Save className="w-4 h-4" />
+                        <span>{isSubmitting ? "Uploading Assets & Saving..." : "Save Directly to Question Bank"}</span>
+                      </button>
+                    </>
                   )}
-
-                  {/* Action 3: Export to Standard Excel (.xlsx) */}
-                  <button
-                    type="button"
-                    onClick={handleExportToExcel}
-                    className="w-full py-2.5 rounded-2xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
-                  >
-                    <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-                    <span>Export as Excel Spreadsheet (.xlsx)</span>
-                  </button>
-
                 </div>
-              </aside>
-
+              </div>
             </div>
           )}
 

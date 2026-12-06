@@ -281,8 +281,20 @@ export default function QuestionBankManager({
   const [isTypesCrudModalOpen, setIsTypesCrudModalOpen] = useState(false);
   const [typesCrudData, setTypesCrudData] = useState<QuestionTypeNode[]>([]);
   const [isLoadingTypesCrud, setIsLoadingTypesCrud] = useState(false);
+  const [typesCrudFocus, setTypesCrudFocus] = useState<{ type?: string; subtype?: string }>({});
 
-  const openTypesCrudModal = async () => {
+  const openTypesCrudModal = async (focus?: { type?: string; subtype?: string } | React.MouseEvent) => {
+    const resolvedFocus =
+      focus && "nativeEvent" in focus
+        ? {
+            type: selectedType && selectedType !== "all" ? selectedType : undefined,
+            subtype: selectedSubType && selectedSubType !== "all" ? selectedSubType : undefined,
+          }
+        : focus || {
+            type: selectedType && selectedType !== "all" ? selectedType : undefined,
+            subtype: selectedSubType && selectedSubType !== "all" ? selectedSubType : undefined,
+          };
+    setTypesCrudFocus(resolvedFocus);
     setIsTypesCrudModalOpen(true);
     setIsLoadingTypesCrud(true);
     try {
@@ -1104,7 +1116,7 @@ export default function QuestionBankManager({
       long_min_words: 50,
 
       nv_sub_type: nvSubType,
-      nv_group_code: "",
+      nv_group_code: selectedGroupCode && selectedGroupCode !== "all" ? selectedGroupCode : "",
       nv_matrix_grid: nvMatrixGrid,
       nv_problem_images: nvProblemImages,
       nv_options: nvOptions,
@@ -3476,7 +3488,7 @@ export default function QuestionBankManager({
                     onChange={(e) => setFormData({ ...formData, question_text: e.target.value })}
                     placeholder="Type English question statement. e.g. Solve: $\int_0^1 x^2 dx$."
                     className="w-full min-h-[120px] p-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-[15px] font-medium leading-relaxed focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                    required={!directionGroups.some((g) => g.code === formData.vr_group_code && g.requires_stem === 0)}
+                    required={!directionGroups.some((g) => (g.code === formData.vr_group_code || g.code === formData.nv_group_code) && g.requires_stem === 0)}
                   />
                 </div>
 
@@ -4046,30 +4058,27 @@ export default function QuestionBankManager({
 
                       <button
                         type="button"
-                        onClick={() => {
-                          setSubtypeManagerInitialTab("non_verbal");
-                          setIsSubtypeManagerOpen(true);
-                        }}
-                        className="px-2.5 py-1.5 text-xs font-bold text-orange-800 bg-white hover:bg-orange-100 border border-orange-300 rounded-xl transition flex items-center gap-1 cursor-pointer shrink-0 shadow-2xs"
-                        title="Manage / Add Dynamic Non-Verbal Sub-Types"
+                        onClick={() => openTypesCrudModal({ type: "non_verbal", subtype: formData.nv_sub_type })}
+                        className="px-2.5 py-1.5 text-xs font-bold text-indigo-800 bg-white hover:bg-indigo-50 border border-indigo-300 rounded-xl transition flex items-center gap-1 cursor-pointer shrink-0 shadow-2xs"
+                        title="Manage Non-Verbal Sub-Types & Direction Groups (CRUD)"
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        <span>Manage Subtypes</span>
+                        <span>Manage Subtypes &amp; Groups</span>
                       </button>
                     </div>
                   </div>
 
                   {/* Quick Subtype Pills */}
-                  <div className="flex items-center gap-1 overflow-x-auto py-0.5">
-                    {activeNonVerbalSubtypes.slice(0, 6).map((st) => (
+                  <div className="flex flex-wrap items-center gap-1.5 py-0.5">
+                    {activeNonVerbalSubtypes.slice(0, 8).map((st) => (
                       <button
                         key={st.code}
                         type="button"
                         onClick={() => switchNonVerbalSubType(st.code)}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 shrink-0 ${
+                        className={`px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 cursor-pointer ${
                           formData.nv_sub_type === st.code
                             ? "bg-orange-600 text-white shadow-2xs"
-                            : "bg-white text-slate-600 border border-orange-200 hover:bg-orange-50"
+                            : "bg-white text-slate-700 border border-orange-200 hover:bg-orange-50"
                         }`}
                       >
                         {renderSubtypeIcon(st.icon, "w-3.5 h-3.5")}
@@ -4077,6 +4086,67 @@ export default function QuestionBankManager({
                       </button>
                     ))}
                   </div>
+
+                  {/* Non-Verbal Direction Group / Question Class Selector */}
+                  {(() => {
+                    const normalizedNvSub =
+                      formData.nv_sub_type === "series"
+                        ? "completion_of_series"
+                        : formData.nv_sub_type === "odd_one_out"
+                        ? "classification"
+                        : formData.nv_sub_type;
+                    const matchingGroups = directionGroups.filter(
+                      (g) => g.subtype_code === formData.nv_sub_type || g.subtype_code === normalizedNvSub
+                    );
+                    const activeGroup = matchingGroups.find((g) => g.code === formData.nv_group_code);
+                    return (
+                      <div className="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200/80 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <label className="text-xs sm:text-sm font-extrabold text-indigo-950 flex items-center gap-1.5">
+                            <FileText className="w-4 h-4 text-indigo-600" />
+                            <span>Direction Group / Question Class:</span>
+                          </label>
+                          <div className="flex items-center gap-2">
+                            <select
+                              value={formData.nv_group_code}
+                              onChange={(e) => setFormData((prev) => ({ ...prev, nv_group_code: e.target.value }))}
+                              className="px-3.5 py-2 bg-white border border-indigo-300 rounded-xl text-xs sm:text-sm font-bold text-indigo-950 cursor-pointer"
+                            >
+                              <option value="">-- No Specific Direction Group --</option>
+                              {matchingGroups.map((g) => (
+                                <option key={g.code} value={g.code}>
+                                  {g.title} {g.requires_stem === 0 ? "(Stemless / Options Only)" : ""}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => openTypesCrudModal({ type: "non_verbal", subtype: normalizedNvSub })}
+                              className="px-2.5 py-2 rounded-xl bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-300 text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
+                              title="Add / Edit Direction Groups for this Sub-Type"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Manage Groups</span>
+                            </button>
+                          </div>
+                        </div>
+                        {activeGroup && (
+                          <div className="p-3 rounded-xl bg-white border border-indigo-100 text-xs sm:text-sm space-y-1">
+                            <p className="text-slate-800 font-medium">
+                              <span className="font-bold text-indigo-700">Directions: </span>
+                              {activeGroup.directions_en}
+                            </p>
+                            {activeGroup.hint_en && (
+                              <p className="text-slate-600 italic">
+                                <span className="font-bold not-italic text-amber-700">Hint: </span>
+                                {activeGroup.hint_en}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {/* Contextual 1-Click Demos per Subtype */}
                   <div className="flex flex-wrap items-center gap-1.5 pt-1">
@@ -4907,18 +4977,29 @@ export default function QuestionBankManager({
                             <FileText className="w-4 h-4 text-indigo-600" />
                             <span>Direction Group / Question Class:</span>
                           </label>
-                          <select
-                            value={formData.vr_group_code}
-                            onChange={(e) => setFormData((prev) => ({ ...prev, vr_group_code: e.target.value }))}
-                            className="px-3.5 py-2 bg-white border border-indigo-300 rounded-xl text-xs sm:text-sm font-bold text-indigo-950 cursor-pointer"
-                          >
-                            <option value="">-- No Specific Direction Group --</option>
-                            {matchingGroups.map((g) => (
-                              <option key={g.code} value={g.code}>
-                                {g.title} {g.requires_stem === 0 ? "(Stemless / Options Only)" : ""}
-                              </option>
-                            ))}
-                          </select>
+                          <div className="flex items-center gap-2">
+                            <select
+                              value={formData.vr_group_code}
+                              onChange={(e) => setFormData((prev) => ({ ...prev, vr_group_code: e.target.value }))}
+                              className="px-3.5 py-2 bg-white border border-indigo-300 rounded-xl text-xs sm:text-sm font-bold text-indigo-950 cursor-pointer"
+                            >
+                              <option value="">-- No Specific Direction Group --</option>
+                              {matchingGroups.map((g) => (
+                                <option key={g.code} value={g.code}>
+                                  {g.title} {g.requires_stem === 0 ? "(Stemless / Options Only)" : ""}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() => openTypesCrudModal({ type: "verbal_reasoning", subtype: formData.vr_sub_type })}
+                              className="px-2.5 py-2 rounded-xl bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-300 text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0"
+                              title="Add / Edit Direction Groups for this Sub-Type"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Manage Groups</span>
+                            </button>
+                          </div>
                         </div>
                         {activeGroup && (
                           <div className="p-3 rounded-xl bg-white border border-indigo-100 text-xs sm:text-sm space-y-1">
@@ -6173,7 +6254,11 @@ export default function QuestionBankManager({
                   Loading Question Types, Sub-Types &amp; Direction Groups...
                 </div>
               ) : (
-                <QuestionTypesManager initialTypes={typesCrudData} />
+                <QuestionTypesManager
+                  initialTypes={typesCrudData}
+                  initialFocusType={typesCrudFocus.type}
+                  initialFocusSubtype={typesCrudFocus.subtype}
+                />
               )}
             </div>
           </div>

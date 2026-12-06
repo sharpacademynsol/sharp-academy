@@ -2301,18 +2301,44 @@ app.get('/exam/:examId', async (c) => {
                                 <span class="font-bold">Hint: </span>{grp.hint_en}
                               </p>
                             )}
-                            {ex && (ex.prompt || ex.answer) && (
+                            {ex && (ex.prompt || ex.answer || (Array.isArray(ex.problem_images) && ex.problem_images.length > 0)) && (
                               <details class="text-xs text-indigo-900 pt-1">
                                 <summary class="font-bold cursor-pointer hover:underline select-none">
-                                  View Example
+                                  View Example &amp; Solution
                                 </summary>
-                                <div class="mt-2 p-2.5 rounded-xl bg-white border border-indigo-100 space-y-1">
-                                  {ex.prompt && <div class="font-bold">{ex.prompt}</div>}
+                                <div class="mt-2 p-3 rounded-xl bg-white border border-indigo-100 space-y-2.5">
+                                  {ex.prompt && <div class="font-bold text-slate-900">{ex.prompt}</div>}
+                                  {Array.isArray(ex.problem_images) && ex.problem_images.length > 0 && (
+                                    <div class="space-y-1">
+                                      <div class="text-[10px] font-bold uppercase text-slate-500">Problem Figures:</div>
+                                      <div class="flex flex-wrap gap-2">
+                                        {ex.problem_images.map((img: string, pIdx: number) => (
+                                          <div class="w-16 h-16 rounded-lg border border-slate-200 bg-slate-50 p-1 flex items-center justify-center">
+                                            <img src={img} alt={`Example Problem ${pIdx + 1}`} class="max-h-full max-w-full object-contain" />
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
                                   {Array.isArray(ex.options) && ex.options.length > 0 && (
-                                    <div class="text-slate-600">Options: {ex.options.join(" | ")}</div>
+                                    ex.options.some((o: any) => typeof o === "object" && o?.image_url) ? (
+                                      <div class="space-y-1">
+                                        <div class="text-[10px] font-bold uppercase text-slate-500">Answer Figures:</div>
+                                        <div class="flex flex-wrap gap-2">
+                                          {ex.options.map((o: any, oIdx: number) => (
+                                            <div class="w-16 rounded-lg border border-slate-200 bg-slate-50 p-1 flex flex-col items-center">
+                                              <span class="text-[10px] font-black text-slate-700">{o.label || String.fromCharCode(65 + oIdx)}</span>
+                                              {o.image_url && <img src={o.image_url} alt={o.label || "Opt"} class="h-12 w-12 object-contain" />}
+                                            </div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <div class="text-slate-600">Options: {ex.options.map((o: any) => typeof o === "string" ? o : o?.text || o?.label).join(" | ")}</div>
+                                    )
                                   )}
                                   {ex.answer && <div class="font-bold text-emerald-700">Answer: {ex.answer}</div>}
-                                  {ex.explanation && <div class="text-slate-500">{ex.explanation}</div>}
+                                  {ex.explanation && <div class="text-slate-600"><span class="font-bold">Solution:</span> {ex.explanation}</div>}
                                 </div>
                               </details>
                             )}
