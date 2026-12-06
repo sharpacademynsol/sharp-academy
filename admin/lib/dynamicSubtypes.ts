@@ -317,10 +317,60 @@ export const BUILTIN_VERBAL_SUBTYPES: QuestionSubtype[] = [
     code: "miscellaneous",
     label: "Miscellaneous Problems",
     label_ur: "متفرق ذہانت کے سوالات",
-    description: "Calendar day reckoning, clock angles, hybrid logic puzzles, and multi-step deductions.",
+    description: "Hybrid logic puzzles, clock angles, and multi-step deductions.",
     icon: "Sparkles",
-    defaultPromptEn: "If 1st January 2024 was Monday, which day of the week will 1st January 2025 be?",
-    defaultPromptUr: "کیلنڈر، گھڑی کے زاویوں اور دیگر متفرق پہلوؤں پر مشتمل سوال کا درست جواب دیں:"
+    defaultPromptEn: "A clock shows 3:15. What is the angle between the hour hand and the minute hand?",
+    defaultPromptUr: "گھڑی کے زاویوں اور دیگر متفرق پہلوؤں پر مشتمل سوال کا درست جواب دیں:"
+  },
+  {
+    parent_type: "verbal_reasoning",
+    code: "vocabulary_synonyms_antonyms",
+    label: "Vocabulary, Synonyms & Antonyms",
+    label_ur: "ذخیرہ الفاظ، مترادف اور متضاد",
+    description: "Synonym/antonym odd-pair detection, contextual sentence completion, and word meanings.",
+    icon: "BookOpen",
+    defaultPromptEn: "Write the number of the pair the words of which are unlike the others:",
+    defaultPromptUr: "مندرجہ ذیل جوڑوں میں سے وہ جوڑا منتخب کریں جو معنی کے لحاظ سے دوسروں سے مختلف ہے:"
+  },
+  {
+    parent_type: "verbal_reasoning",
+    code: "time_calendar_sequence",
+    label: "Time & Calendar Sequence Tests",
+    label_ur: "وقت اور کیلنڈر کا تسلسل",
+    description: "Correct sequence of days of the week, months of the year, and date reckoning.",
+    icon: "Calendar",
+    defaultPromptEn: "If 9th of the month falls 3 days before Saturday, what day will dawn on 21st day of the month?",
+    defaultPromptUr: "اگر مہینے کی 9 تاریخ ہفتے سے 3 دن پہلے آتی ہے تو اسی مہینے کی 21 تاریخ کو کون سا دن ہوگا؟"
+  },
+  {
+    parent_type: "verbal_reasoning",
+    code: "jumbled_sentences",
+    label: "Jumbled Sentences / Word Rearrangement",
+    label_ur: "بے ترتیب الفاظ سے بامعنی جملہ",
+    description: "Rearrange jumbled words into a sensible sentence (with or without omitting an extra word).",
+    icon: "Shuffle",
+    defaultPromptEn: "Rearrange the jumbled words to form a meaningful sentence and answer the question:",
+    defaultPromptUr: "بے ترتیب الفاظ کو درست ترتیب دے کر بامعنی جملہ بنائیں اور مطلوبہ سوال کا جواب دیں:"
+  },
+  {
+    parent_type: "verbal_reasoning",
+    code: "confusing_instructions",
+    label: "Confusing Instructions Test",
+    label_ur: "پیچیدہ ہدایات کا امتحان",
+    description: "Carefully follow multi-condition, inverted, or nested instructions to express the answer.",
+    icon: "HelpCircle",
+    defaultPromptEn: "If 3x divided by 9x gives 3, write y, otherwise write z.",
+    defaultPromptUr: "دی گئی پیچیدہ ہدایات کو بغور پڑھ کر شرط کے مطابق درست جواب تحریر کریں:"
+  },
+  {
+    parent_type: "verbal_reasoning",
+    code: "hidden_letters",
+    label: "Spotting Hidden Letters in Words",
+    label_ur: "الفاظ میں پوشیدہ حروف کی تلاش",
+    description: "Identify a specific letter based on its occurrence frequency across given words.",
+    icon: "Search",
+    defaultPromptEn: "What is that which occurs once in FEBRUARY, twice in JANUARY, but never in JUNE?",
+    defaultPromptUr: "وہ کون سا حرف ہے جو FEBRUARY میں ایک بار، JANUARY میں دو بار، لیکن JUNE میں بالکل نہیں آتا؟"
   }
 ];
 
@@ -530,6 +580,388 @@ export const BUILTIN_DIRECTION_GROUPS: QuestionDirectionGroup[] = [
       options: ["husband", "father", "beauty", "child"],
       answer: "(d) child",
       explanation: "By definition, a mother always has a child."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "number_system",
+    code: "series_missing_terms",
+    title: "Completion of Series (1 or 2 Missing Terms)",
+    title_ur: "اعداد یا حروف کے سلسلے کی تکمیل",
+    directions_en: "Digits or letters follow a certain order or pattern. Observe the order carefully and find the missing figure(s) in between or at the end of the series.",
+    directions_ur: "دیئے گئے اعداد یا حروف ایک خاص ترتیب کی پیروی کرتے ہیں۔ سلسلہ مکمل کرنے کے لیے گمشدہ عدد یا حرف تلاش کریں۔",
+    example_json: JSON.stringify({
+      prompt: "0, 3, 7, 12, 18, 25, ___, ___.",
+      options: ["35", "33", "34", "44", "42", "45"],
+      answer: "(b) 33 and (e) 42",
+      explanation: "Differences increase by +1 each step (+3, +4, +5, +6, +7, +8, +9)."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "number_system",
+    code: "arithmetical_word_sums",
+    title: "Simple Arithmetical Sums",
+    title_ur: "سادہ حسابی سوالات",
+    directions_en: "Solve the arithmetical calculation based on the four fundamental rules (addition, subtraction, multiplication, division).",
+    directions_ur: "بنیادی حسابی اصولوں (جمع، تفریق، ضرب، تقسیم) کی مدد سے درست جواب معلوم کریں۔",
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "analogy_tests",
+    code: "analogy_standard",
+    title: "Direct Relationship (4-Term Analogy)",
+    title_ur: "براہِ راست باہمی تشبیہ",
+    directions_en: "There is a certain relationship between the first two objects or ideas. Establish the same relationship between the third and fourth object to find the missing item.",
+    directions_ur: "پہلے دو الفاظ کے درمیان ایک خاص تعلق ہے۔ وہی تعلق تیسرے لفظ اور گمشدہ لفظ کے درمیان قائم کر کے درست جواب چنیں۔",
+    example_json: JSON.stringify({
+      prompt: "BIRD is to NEST as HORSE is to _______.",
+      options: ["Gallop", "Mare", "Stable", "Animal"],
+      answer: "(c) Stable",
+      explanation: "A bird lives in a nest; a horse is kept in a stable."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "analogy_tests",
+    code: "analogy_matching_pair",
+    title: "Find Matching Relationship Pair",
+    title_ur: "ہم آہنگ تعلق والا جوڑا تلاش کریں",
+    directions_en: "Identify the pair of words from the choices that shares the same relationship as exists between the given pair of words.",
+    directions_ur: "دیئے گئے اختیارات میں سے وہ جوڑا منتخب کریں جن کے درمیان ویسا ہی تعلق ہے جیسا سوال میں دیئے گئے الفاظ کے درمیان ہے۔",
+    example_json: JSON.stringify({
+      prompt: "Which words have the same relationship as exists between 'hard work' and 'success'?",
+      options: ["Examination", "Failure", "Study", "Laziness", "Play", "Copying"],
+      answer: "(d) Laziness and (b) Failure",
+      explanation: "Success is the result of hard work; failure is the result of laziness."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "classification_odd_man_out",
+    code: "odd_word_out",
+    title: "Spotting the Stranger Word",
+    title_ur: "غیر متعلق لفظ کی نشاندہی",
+    directions_en: "A number of words belong to the same class or group except one which belongs to a different class. Pick out the dissimilar or stranger word.",
+    directions_ur: "ان الفاظ میں سے ایک کے علاوہ باقی سب ایک ہی گروہ سے تعلق رکھتے ہیں۔ مختلف یا غیر متعلق لفظ کی نشاندہی کریں۔",
+    example_json: JSON.stringify({
+      prompt: "(1) Scooter, (2) Jeep, (3) Aeroplane, (4) Car, (5) Bus",
+      options: ["Scooter", "Jeep", "Aeroplane", "Car", "Bus"],
+      answer: "(3) Aeroplane",
+      explanation: "All other vehicles move on land, whereas an aeroplane flies in the sky."
+    }),
+    requires_stem: 0
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "classification_odd_man_out",
+    code: "odd_number_out",
+    title: "Spotting the Stranger Number",
+    title_ur: "غیر متعلق عدد کی نشاندہی",
+    directions_en: "Spot out the stranger figure in the given series that does not share the property common to the other numbers.",
+    directions_ur: "دیئے گئے اعداد کے سلسلے میں وہ عدد تلاش کریں جو باقی اعداد کی مشترکہ خصوصیت سے مختلف ہے۔",
+    example_json: JSON.stringify({
+      prompt: "3, 5, 6, 9, 13, 17, 15, 19, 27",
+      options: ["3", "6", "13", "27"],
+      answer: "6",
+      explanation: "All other numbers are odd except 6 which is even."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "vocabulary_synonyms_antonyms",
+    code: "synonym_odd_pair",
+    title: "Synonym Test (Spot Opposite Pair)",
+    title_ur: "مترادف کا امتحان (مختلف جوڑا چنیں)",
+    directions_en: "A few pairs of words having the same or similar meaning are given, except one pair whose words are opposite in meaning to each other. Pick out that pair.",
+    directions_ur: "مترادف الفاظ کے چند جوڑے دیئے گئے ہیں سوائے ایک جوڑے کے جو آپس میں متضاد ہیں۔ وہ مختلف جوڑا منتخب کریں۔",
+    example_json: JSON.stringify({
+      prompt: "Write the number of the pair the words of which are unlike the others:",
+      options: ["Tall and huge", "Slim and thin", "Intelligent and clever", "Straight and curved", "Bright and shining"],
+      answer: "(4) Straight and curved",
+      explanation: "All other pairs are synonyms; 'straight' and 'curved' are opposites."
+    }),
+    requires_stem: 0
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "vocabulary_synonyms_antonyms",
+    code: "antonym_odd_pair",
+    title: "Antonym Test (Spot Similar Pair)",
+    title_ur: "متضاد کا امتحان (ہم معنی جوڑا چنیں)",
+    directions_en: "A few pairs of words having meanings opposite to each other are given, except one pair whose words have similar meanings. Pick out that pair.",
+    directions_ur: "متضاد الفاظ کے چند جوڑے دیئے گئے ہیں سوائے ایک جوڑے کے جو ہم معنی ہیں۔ وہ مختلف جوڑا منتخب کریں۔",
+    example_json: JSON.stringify({
+      prompt: "Write the number of the pair which is different from the others:",
+      options: ["Sharp and blunt", "Start and begin", "Day and night", "Work and play", "Easy and difficult"],
+      answer: "(2) Start and begin",
+      explanation: "All other pairs are opposites; 'start' and 'begin' have the same meaning."
+    }),
+    requires_stem: 0
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "vocabulary_synonyms_antonyms",
+    code: "vocab_sentence_fill",
+    title: "Vocabulary Sentence Completion",
+    title_ur: "موزوں لفظ سے جملہ مکمل کریں",
+    directions_en: "Choose the choice that provides the correct word to fill in the blank space in the given sentence.",
+    directions_ur: "دیئے گئے جملے میں خالی جگہ پر کرنے کے لیے درست اور موزوں لفظ منتخب کریں۔",
+    example_json: JSON.stringify({
+      prompt: "There was an atmosphere of ........ in the meeting.",
+      options: ["Peace", "Piece", "Peas", "Pice"],
+      answer: "(a) Peace",
+      explanation: "'Peace' fits the context; the others are homophones/unrelated."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "vocabulary_synonyms_antonyms",
+    code: "vocab_bracket_synonym",
+    title: "Bracketed Word Synonym",
+    title_ur: "قوسین میں دیئے گئے لفظ کا مترادف",
+    directions_en: "Out of the following group of words, choose a word which has most nearly the same meaning as the word in brackets.",
+    directions_ur: "قوسین میں دیئے گئے لفظ کے قریب ترین ہم معنی (مترادف) لفظ کا انتخاب کریں۔",
+    example_json: JSON.stringify({
+      prompt: "(Coarse)",
+      options: ["Rode", "Rough", "Refined", "Polite", "Timid", "Outspoken"],
+      answer: "Rough",
+      explanation: "'Rough' has nearly the same meaning as 'Coarse'."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "jumbled_spellings",
+    code: "jumbled_with_hint",
+    title: "Jumbled Word with Hint & Target Letter",
+    title_ur: "بے ترتیب حروف (اشارے کے ساتھ)",
+    directions_en: "Rearrange the jumbled letters to form the correct word using the optional hint, and identify the required letter.",
+    directions_ur: "بے ترتیب حروف کو درست ترتیب دے کر بامعنی لفظ بنائیں اور مطلوبہ حرف کی نشاندہی کریں۔",
+    example_json: JSON.stringify({
+      prompt: "VISREL ...... (A metal) — mention the last letter of the correct word.",
+      options: ["E", "L", "R", "S"],
+      answer: "(c) R",
+      explanation: "The correct word is SILVER, whose last letter is R."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "jumbled_spellings",
+    code: "jumbled_opposite_pair",
+    title: "Jumbled Opposite Word Pair",
+    title_ur: "بے ترتیب متضاد الفاظ کا جوڑا",
+    directions_en: "The given jumbled words are opposite in meaning to each other. Rearrange both to form correct words and identify the required letters.",
+    directions_ur: "دیئے گئے دونوں بے ترتیب الفاظ آپس میں متضاد ہیں۔ دونوں کو درست کر کے مطلوبہ حروف تحریر کریں۔",
+    example_json: JSON.stringify({
+      prompt: "CAPCET and TEFCEJ — write the first letter of each word.",
+      options: ["A and R", "C and T", "P and E", "E and J"],
+      answer: "A and R",
+      explanation: "The words formed are ACCEPT and REJECT."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "direction_sense",
+    code: "direction_distance_facing",
+    title: "Path, Distance & Facing Direction",
+    title_ur: "سمت، فاصلہ اور آخری رخ",
+    directions_en: "Track the person's movements, turns, and distances carefully to determine the final distance from the starting point and/or facing direction.",
+    directions_ur: "مقام، سمتوں اور طے کردہ فاصلے کا حساب لگا کر ابتدائی مقام سے دوری اور آخری سمت معلوم کریں۔",
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "coding_decoding",
+    code: "coding_letter_shift",
+    title: "Letter-Shift Coding & Decoding",
+    title_ur: "حروف کی تبدیلی سے کوڈنگ",
+    directions_en: "Each letter in the coded word follows a consistent alphabet shift or substitution rule. Discover the pattern to encode or decode the target word.",
+    directions_ur: "کوڈ کیے گئے لفظ میں حروف کی تبدیلی کا اصول تلاش کریں اور مطلوبہ لفظ کو ڈی کوڈ کریں۔",
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "mathematical_signs",
+    code: "math_artificial_digits",
+    title: "Assigning Artificial Values to Digits",
+    title_ur: "اعداد کو مصنوعی قدریں تفویض کرنا",
+    directions_en: "In this test, digits do not carry their actual values but follow an artificial pattern. Discover the rule to find the missing value.",
+    directions_ur: "اس سوال میں اعداد اپنی اصل قدر کے بجائے ایک مخصوص اصول کے تحت مصنوعی قدر رکھتے ہیں۔ اصول تلاش کر کے جواب معلوم کریں۔",
+    example_json: JSON.stringify({
+      prompt: "If 1 = 0, 2 = 4, 3 = 12, 4 = 32, then 5 = ?",
+      options: ["40", "60", "80"],
+      answer: "(c) 80",
+      explanation: "1×0=0, 2×2=4, 3×4=12, 4×8=32, so 5×16=80."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "mathematical_signs",
+    code: "math_insert_signs",
+    title: "Inserting Correct Mathematical Signs",
+    title_ur: "درست ریاضیاتی علامات درج کرنا",
+    directions_en: "Insert the proper mathematical signs (+, −, ×, ÷) between the given figures to make the equation true.",
+    directions_ur: "مساوات کو درست ثابت کرنے کے لیے اعداد کے درمیان مناسب ریاضیاتی علامات درج کریں۔",
+    example_json: JSON.stringify({
+      prompt: "16 _ 4 _ 4 = 8",
+      options: ["÷, +", "×, +", "+, −", "−, ÷"],
+      answer: "÷, +",
+      explanation: "16 ÷ 4 + 4 = 4 + 4 = 8."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "mathematical_signs",
+    code: "math_artificial_signs",
+    title: "Assigning Artificial Values to Signs",
+    title_ur: "ریاضیاتی علامات کو مصنوعی معنی دینا",
+    directions_en: "The arithmetical signs used in the question carry artificial meanings or are superfluous. Observe the given equations to find the hidden rule.",
+    directions_ur: "دی گئی مساوات میں ریاضیاتی علامات اپنے اصل معنی کے بجائے ایک پوشیدہ اصول کی پیروی کرتی ہیں۔ اصول تلاش کر کے جواب معلوم کریں۔",
+    example_json: JSON.stringify({
+      prompt: "If 6 × 4 = 32, 8 × 6 = 43, 8 × 8 = 44, then 4 × 8 = ?",
+      options: ["8", "4", "24"],
+      answer: "(c) 24",
+      explanation: "Concatenate the digits and halve: 48 / 2 = 24."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "time_calendar_sequence",
+    code: "calendar_day_reckoning",
+    title: "Days & Dates Sequence",
+    title_ur: "دنوں اور تاریخوں کا تسلسل",
+    directions_en: "Calculate the correct day of the week or month based on the given calendar clues.",
+    directions_ur: "دیئے گئے اشاروں کی مدد سے ہفتے کا درست دن یا تاریخ معلوم کریں۔",
+    example_json: JSON.stringify({
+      prompt: "If 9th of the month falls 3 days before Saturday, what day will dawn on 21st day of the month?",
+      options: ["Sunday", "Tuesday", "Monday"],
+      answer: "(iii) Monday",
+      explanation: "9th is Wednesday → 23rd is Wednesday → 21st is Monday."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "jumbled_sentences",
+    code: "sentence_rearrange_letter",
+    title: "Rearrange Words & Pick Target Letter",
+    title_ur: "الفاظ ترتیب دیں اور مطلوبہ حرف چنیں",
+    directions_en: "Rearrange the jumbled words to form the best meaningful sentence and answer the question about a specific word or letter.",
+    directions_ur: "بے ترتیب الفاظ کو درست ترتیب دے کر بامعنی جملہ بنائیں اور مطلوبہ لفظ یا حرف کا انتخاب کریں۔",
+    example_json: JSON.stringify({
+      prompt: "Better cure is than prevention. (With what letter would the second word begin?)",
+      options: ["Y", "N", "E", "I"],
+      answer: "(iv) I",
+      explanation: "Prevention is better than cure. Second word is 'is', starting with 'I'."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "jumbled_sentences",
+    code: "sentence_rearrange_omit_extra",
+    title: "Rearrange Words by Omitting Extra Word",
+    title_ur: "اضافی لفظ نکال کر جملہ ترتیب دیں",
+    directions_en: "Rearrange the jumbled words to form a sensible sentence by omitting one extra word, and identify the required letter of the omitted word.",
+    directions_ur: "ایک اضافی لفظ کو نکال کر باقی الفاظ سے بامعنی جملہ بنائیں اور نکالے گئے لفظ کا مطلوبہ حرف بتائیں۔",
+    example_json: JSON.stringify({
+      prompt: "The Kashmir of charming is very best scenery. (Last letter of the omitted word?)",
+      options: ["y", "g", "t", "r"],
+      answer: "(iii) t",
+      explanation: "Sentence: 'The scenery of Kashmir is very charming.' Omitted word: 'best' (last letter 't')."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "sequence_test",
+    code: "dictionary_order",
+    title: "Dictionary Sequence Arrangement",
+    title_ur: "لغت (ڈکشنری) کی ترتیب",
+    directions_en: "Arrange the given words in the exact alphabetical sequence in which they occur in a dictionary.",
+    directions_ur: "دیئے گئے الفاظ کو انگریزی لغت (ڈکشنری) کی حروفِ تہجی کی ترتیب کے مطابق مرتب کریں۔",
+    example_json: JSON.stringify({
+      prompt: "(a) False, (b) Fallow, (c) Faithful, (d) Fallable, (e) Falcon",
+      options: ["(c),(e),(d),(b),(a)", "(c),(d),(e),(b),(a)", "(e),(c),(d),(b),(a)"],
+      answer: "(c), (e), (d), (b), (a)",
+      explanation: "Faithful < Falcon < Fallable < Fallow < False."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "confusing_instructions",
+    code: "conditional_instruction_eval",
+    title: "Conditional / Inverted Instructions",
+    title_ur: "مشروط اور پیچیدہ ہدایات",
+    directions_en: "Read the instructions very carefully, paying attention to conditional clauses ('unless', 'otherwise', 'except'), and express the answer strictly as instructed.",
+    directions_ur: "سوال میں دی گئی شرائط کو انتہائی غور سے پڑھیں اور ہدایات کے عین مطابق جواب دیں۔",
+    example_json: JSON.stringify({
+      prompt: "If 3x divided by 9x gives 3, write y, otherwise write z.",
+      options: ["y", "z"],
+      answer: "z",
+      explanation: "3x / 9x = 1/3 (not 3), so write z."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "hidden_letters",
+    code: "letter_occurrence_riddle",
+    title: "Hidden Letter Frequency Riddle",
+    title_ur: "الفاظ میں پوشیدہ حرف کی پہیلی",
+    directions_en: "Spot the single letter of the alphabet that satisfies the given occurrence counts across all stated words.",
+    directions_ur: "وہ واحد حرف تلاش کریں جو دیئے گئے الفاظ میں بتائی گئی تعداد کے مطابق موجود ہو۔",
+    example_json: JSON.stringify({
+      prompt: "What is that which occurs once in FEBRUARY, twice in JANUARY, but never in JUNE?",
+      options: ["R", "A", "U", "N"],
+      answer: "A",
+      explanation: "'A' appears once in FEBRUARY, twice in JANUARY, and zero times in JUNE."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "best_reason",
+    code: "syllogism_true_false",
+    title: "Syllogistic / Class Deduction",
+    title_ur: "منطقی استخراج (درست یا غلط)",
+    directions_en: "The first two statements given are correct. State whether the third conclusion is True or False.",
+    directions_ur: "پہلے دو بیانات درست ہیں۔ ان کی روشنی میں بتائیں کہ تیسرا بیان صحیح ہے یا غلط۔",
+    example_json: JSON.stringify({
+      prompt: "(a) All students in a class are wearing green turbans and white shirts. (b) Akbar is wearing a yellow turban and white shirt. (c) Akbar belongs to the same class of others.",
+      options: ["True", "False"],
+      answer: "False",
+      explanation: "Akbar's turban is yellow, not green, so he does not belong to the same class."
+    }),
+    requires_stem: 1
+  },
+  {
+    parent_type: "verbal_reasoning",
+    subtype_code: "best_reason",
+    code: "scientific_principle_reason",
+    title: "Simple Scientific Principles",
+    title_ur: "سادہ سائنسی اصول",
+    directions_en: "Select the choice that gives the most scientifically sound explanation for the given everyday phenomenon.",
+    directions_ur: "دیئے گئے روزمرہ سائنسی مشاہدے کی سب سے درست سائنسی وجہ منتخب کریں۔",
+    example_json: JSON.stringify({
+      prompt: "Electricians wear rubber-soled shoes because:",
+      options: ["They can walk faster with these.", "These are more durable.", "Rubber is a bad conductor of electricity.", "These are lighter than leather-soled shoes."],
+      answer: "(c) Rubber is a bad conductor of electricity.",
+      explanation: "Rubber acts as an electrical insulator."
     }),
     requires_stem: 1
   }

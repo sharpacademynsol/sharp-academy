@@ -105,6 +105,7 @@ import BulkImportModal from "./BulkImportModal";
 import FormulaSliderDrawer from "./FormulaSliderDrawer";
 import NonVerbalSlicerModal from "./NonVerbalSlicerModal";
 import SubtypeManagerModal from "./SubtypeManagerModal";
+import QuestionTypesManager, { QuestionTypeNode } from "../question-types/QuestionTypesManager";
 import { QuestionLiveExamPreviewModal } from "./QuestionLiveExamPreviewModal";
 import {
   QuestionSubtype,
@@ -277,6 +278,31 @@ export default function QuestionBankManager({
   const [isSlicerModalOpen, setIsSlicerModalOpen] = useState(false);
   const [isSubtypeManagerOpen, setIsSubtypeManagerOpen] = useState(false);
   const [subtypeManagerInitialTab, setSubtypeManagerInitialTab] = useState<"non_verbal" | "verbal_reasoning">("non_verbal");
+  const [isTypesCrudModalOpen, setIsTypesCrudModalOpen] = useState(false);
+  const [typesCrudData, setTypesCrudData] = useState<QuestionTypeNode[]>([]);
+  const [isLoadingTypesCrud, setIsLoadingTypesCrud] = useState(false);
+
+  const openTypesCrudModal = async () => {
+    setIsTypesCrudModalOpen(true);
+    setIsLoadingTypesCrud(true);
+    try {
+      const res = await fetch("/api/admin/question-types");
+      const data = (await res.json()) as any;
+      if (data?.success && Array.isArray(data.types)) {
+        setTypesCrudData(data.types);
+      }
+    } catch (e) {
+      console.warn("[Load Types CRUD]", e);
+    } finally {
+      setIsLoadingTypesCrud(false);
+    }
+  };
+
+  const closeTypesCrudModal = () => {
+    setIsTypesCrudModalOpen(false);
+    loadDynamicSubtypes();
+    loadDirectionGroups();
+  };
   const [dynamicSubtypes, setDynamicSubtypes] = useState<QuestionSubtype[]>([]);
   const [directionGroups, setDirectionGroups] = useState<QuestionDirectionGroup[]>([]);
   const [editingQuestion, setEditingQuestion] = useState<QuestionBankItem | null>(null);
@@ -2252,6 +2278,14 @@ export default function QuestionBankManager({
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={openTypesCrudModal}
+            className="text-sm font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-4 py-2.5 rounded-xl transition shadow-xs flex items-center gap-2 active:scale-95 cursor-pointer"
+          >
+            <FolderTree className="w-4 h-4 text-indigo-600" />
+            <span>Types &amp; Groups (CRUD)</span>
+          </button>
           <Link
             href="/admin/exams/new"
             className="text-sm font-bold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200/80 px-4 py-2.5 rounded-xl transition shadow-xs flex items-center gap-2 active:scale-95"
@@ -2592,15 +2626,12 @@ export default function QuestionBankManager({
 
               <button
                 type="button"
-                onClick={() => {
-                  setSubtypeManagerInitialTab(selectedType === "non_verbal" ? "non_verbal" : "verbal_reasoning");
-                  setIsSubtypeManagerOpen(true);
-                }}
-                title="Manage / Add Dynamic Sub-Types"
-                className="px-3 py-2.5 text-sm font-semibold text-slate-700 bg-white hover:bg-slate-100 hover:text-slate-900 border border-slate-200 rounded-xl transition flex items-center gap-1.5 shrink-0 shadow-2xs cursor-pointer"
+                onClick={openTypesCrudModal}
+                title="Manage Question Types, Sub-Types & Direction Groups (CRUD)"
+                className="px-3 py-2.5 text-sm font-semibold text-indigo-700 bg-indigo-50/70 hover:bg-indigo-100 hover:text-indigo-900 border border-indigo-200 rounded-xl transition flex items-center gap-1.5 shrink-0 shadow-2xs cursor-pointer"
               >
-                <FolderTree className="w-4 h-4 text-teal-600" />
-                <span className="hidden sm:inline">Sub-Types</span>
+                <FolderTree className="w-4 h-4 text-indigo-600" />
+                <span className="hidden sm:inline">Types &amp; Groups</span>
               </button>
 
               {(() => {
@@ -2796,13 +2827,23 @@ export default function QuestionBankManager({
                       Verbal Reasoning Syllabus ({verbalSubCounts.all.toLocaleString()} Questions)
                     </h3>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedType("verbal_reasoning")}
-                    className="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition cursor-pointer"
-                  >
-                    Load All Verbal ({verbalSubCounts.all.toLocaleString()})
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={openTypesCrudModal}
+                      className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <FolderTree className="w-3.5 h-3.5" />
+                      <span>Manage Sub-Types &amp; Groups</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedType("verbal_reasoning")}
+                      className="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition cursor-pointer"
+                    >
+                      Load All Verbal ({verbalSubCounts.all.toLocaleString()})
+                    </button>
+                  </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                   {activeVerbalSubtypes.map((sub) => {
@@ -2846,13 +2887,23 @@ export default function QuestionBankManager({
                       Non-Verbal Intelligence Syllabus ({nonVerbalSubCounts.all.toLocaleString()} Questions)
                     </h3>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedType("non_verbal")}
-                    className="px-3.5 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold transition cursor-pointer"
-                  >
-                    Load All Non-Verbal ({nonVerbalSubCounts.all.toLocaleString()})
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={openTypesCrudModal}
+                      className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <FolderTree className="w-3.5 h-3.5" />
+                      <span>Manage Sub-Types &amp; Groups</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedType("non_verbal")}
+                      className="px-3.5 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold transition cursor-pointer"
+                    >
+                      Load All Non-Verbal ({nonVerbalSubCounts.all.toLocaleString()})
+                    </button>
+                  </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                   {activeNonVerbalSubtypes.map((sub) => {
@@ -3257,28 +3308,28 @@ export default function QuestionBankManager({
 
       {/* 5. Create / Edit Question Modal (Universal Multi-Type) */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-3xl overflow-hidden my-6 animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[92vh]">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-6xl overflow-hidden my-4 animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[94vh]">
             {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70 shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
                   <Database className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 text-base font-heading">
+                  <h3 className="font-extrabold text-slate-900 text-lg font-heading">
                     {editingQuestion ? `Edit Question #QB-${editingQuestion.id}` : "Add New Question to Question Bank"}
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-sm text-slate-500">
                     Configure question parameters, LaTeX KaTeX formulas, and grading options.
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => setIsFormulaDrawerOpen(prev => !prev)}
-                  className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 shadow-2xs active:scale-95 cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-xl border text-sm font-bold transition flex items-center gap-2 shadow-2xs active:scale-95 cursor-pointer whitespace-nowrap ${
                     isFormulaDrawerOpen
                       ? "bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-500/20"
                       : "bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200"
@@ -3291,9 +3342,9 @@ export default function QuestionBankManager({
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="w-8 h-8 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center cursor-pointer"
+                  className="w-9 h-9 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-5 h-5" />
                 </button>
               </div>
             </div>
@@ -3301,11 +3352,11 @@ export default function QuestionBankManager({
             {/* Modal Form */}
             <form onSubmit={handleSaveModal} className="p-6 space-y-5 overflow-y-auto flex-1">
               {/* Type Switcher Tab Strip at Top of Modal */}
-              <div className="space-y-1.5 bg-slate-50/60 p-3 rounded-2xl border border-slate-200/80">
-                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
-                  Select Question Format & Type:
+              <div className="space-y-2 bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200/80">
+                <label className="text-xs font-bold text-slate-600 uppercase tracking-wider block">
+                  Select Question Format &amp; Type:
                 </label>
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
                   {Object.entries(TYPE_CONFIG).map(([typeKey, cfg]) => {
                     const Icon = cfg.icon;
                     const isActive = formData.question_type === typeKey;
@@ -3314,13 +3365,13 @@ export default function QuestionBankManager({
                         key={typeKey}
                         type="button"
                         onClick={() => setFormData(prev => ({ ...prev, question_type: typeKey }))}
-                        className={`px-3 py-1.5 rounded-xl font-bold transition flex items-center gap-1.5 shrink-0 ${
+                        className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 cursor-pointer ${
                           isActive
                             ? "bg-blue-600 text-white shadow-xs"
-                            : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+                            : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200"
                         }`}
                       >
-                        <Icon className="w-3.5 h-3.5" />
+                        <Icon className="w-4 h-4" />
                         <span>{cfg.label}</span>
                       </button>
                     );
@@ -3329,16 +3380,16 @@ export default function QuestionBankManager({
               </div>
 
               {/* Subject/Chapter (Academic) vs Isolated Bank (Intelligence), Difficulty & Marks */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                 {(formData.question_type === "verbal_reasoning" || formData.question_type === "non_verbal") ? (
-                  <div className="sm:col-span-2 p-3 bg-teal-50/70 border border-teal-200 rounded-xl flex items-center gap-2 text-xs text-teal-900 font-semibold">
-                    <BrainCircuit className="w-4 h-4 text-teal-600 shrink-0" />
+                  <div className="md:col-span-2 p-3.5 bg-teal-50/70 border border-teal-200 rounded-xl flex items-center gap-2.5 text-sm text-teal-900 font-semibold">
+                    <BrainCircuit className="w-5 h-5 text-teal-600 shrink-0" />
                     <span>Isolated Intelligence Bank (Not tied to any specific Course — uses Subtype Syllabus below)</span>
                   </div>
                 ) : (
                   <>
-                    <div className="space-y-1">
-                      <label className="text-[11px] font-bold text-slate-600 uppercase">Subject</label>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-slate-600 uppercase">Subject</label>
                       <select
                         value={formData.subject_id}
                         onChange={(e) => {
@@ -3350,7 +3401,7 @@ export default function QuestionBankManager({
                             chapter_id: matched?.chapters?.[0]?.id ? String(matched.chapters[0].id) : ""
                           });
                         }}
-                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       >
                         <option value="">Select Subject</option>
                         {subjects.map(s => (
@@ -3359,12 +3410,12 @@ export default function QuestionBankManager({
                       </select>
                     </div>
 
-                    <div className="space-y-1">
-                      <label className="text-[11px] font-bold text-slate-600 uppercase">Unit / Chapter</label>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-slate-600 uppercase">Unit / Chapter</label>
                       <select
                         value={formData.chapter_id}
                         onChange={(e) => setFormData({ ...formData, chapter_id: e.target.value })}
-                        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       >
                         <option value="">Select Unit / Chapter</option>
                         {(subjects.find(s => String(s.id) === String(formData.subject_id))?.chapters || []).map(ch => (
@@ -3375,13 +3426,13 @@ export default function QuestionBankManager({
                   </>
                 )}
 
-                <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-slate-600 uppercase">Difficulty &amp; Marks</label>
-                  <div className="flex items-center gap-1.5">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-slate-600 uppercase">Difficulty &amp; Marks</label>
+                  <div className="flex items-center gap-2">
                     <select
                       value={formData.difficulty}
                       onChange={(e) => setFormData({ ...formData, difficulty: e.target.value as any })}
-                      className="flex-1 px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      className="flex-1 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                     >
                       <option value="easy">Easy</option>
                       <option value="medium">Medium</option>
@@ -3391,7 +3442,7 @@ export default function QuestionBankManager({
                       type="number"
                       value={formData.marks}
                       onChange={(e) => setFormData({ ...formData, marks: Number(e.target.value) })}
-                      className="w-16 px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-center focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      className="w-20 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-center focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       title="Marks"
                     />
                   </div>
@@ -3399,10 +3450,10 @@ export default function QuestionBankManager({
               </div>
 
               {/* Question Statement (Side-by-Side English & Optional Urdu in Jameel Noori Nastaleeq) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-bold text-slate-600 uppercase">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="space-y-2 flex flex-col">
+                  <div className="flex items-center justify-between gap-2 min-h-[32px]">
+                    <label className="text-xs font-bold text-slate-600 uppercase">
                       Question Statement (English • KaTeX Supported)
                     </label>
                     <button
@@ -3411,7 +3462,7 @@ export default function QuestionBankManager({
                         setActiveFormulaTarget("question_text");
                         setIsFormulaDrawerOpen(true);
                       }}
-                      className="text-[11px] font-bold text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2 py-0.5 rounded-lg flex items-center gap-1 transition shadow-2xs active:scale-95 cursor-pointer"
+                      className="text-xs font-bold text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-lg flex items-center gap-1.5 transition shadow-2xs active:scale-95 cursor-pointer whitespace-nowrap shrink-0"
                       title="Open Formula Slider for Question Statement"
                     >
                       <Calculator className="w-3.5 h-3.5 text-blue-600" />
@@ -3419,50 +3470,50 @@ export default function QuestionBankManager({
                     </button>
                   </div>
                   <textarea
-                    rows={3}
+                    rows={4}
                     value={formData.question_text}
                     onFocus={() => setActiveFormulaTarget("question_text")}
                     onChange={(e) => setFormData({ ...formData, question_text: e.target.value })}
                     placeholder="Type English question statement. e.g. Solve: $\int_0^1 x^2 dx$."
-                    className="w-full p-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                    required
+                    className="w-full min-h-[120px] p-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-[15px] font-medium leading-relaxed focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    required={!directionGroups.some((g) => g.code === formData.vr_group_code && g.requires_stem === 0)}
                   />
                 </div>
 
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-bold text-emerald-700 uppercase">
+                <div className="space-y-2 flex flex-col">
+                  <div className="flex items-center justify-between gap-2 min-h-[32px]">
+                    <label className="text-xs font-bold text-emerald-700 uppercase">
                       Urdu Statement (Optional • Jameel Noori Nastaleeq)
                     </label>
-                    <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                    <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 whitespace-nowrap shrink-0">
                       RTL Urdu
                     </span>
                   </div>
                   <textarea
-                    rows={3}
+                    rows={4}
                     dir="rtl"
                     value={formData.question_text_ur}
                     onFocus={() => setActiveFormulaTarget("question_text_ur")}
                     onChange={(e) => setFormData({ ...formData, question_text_ur: e.target.value })}
                     placeholder="اردو سوال یہاں لکھیں (اختیاری)..."
-                    className="w-full p-3 bg-emerald-50/30 border border-emerald-200 rounded-2xl font-urdu text-xl text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                    className="w-full min-h-[120px] p-3.5 bg-emerald-50/30 border border-emerald-200 rounded-2xl font-urdu text-2xl leading-loose text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                   />
                 </div>
               </div>
 
               {/* KaTeX & Bilingual Live Preview */}
               {(formData.question_text || formData.question_text_ur) && (
-                <div className="bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200/80 space-y-1.5">
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Live Bilingual &amp; LaTeX Preview:</span>
-                  <div className={formData.question_text_ur ? "grid grid-cols-1 md:grid-cols-2 gap-3 items-start" : ""}>
+                <div className="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/80 space-y-2">
+                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">Live Bilingual &amp; LaTeX Preview:</span>
+                  <div className={formData.question_text_ur ? "grid grid-cols-1 lg:grid-cols-2 gap-4 items-start" : ""}>
                     <div
-                      className="text-sm text-slate-800 font-medium"
+                      className="text-sm sm:text-base text-slate-800 font-medium leading-relaxed"
                       dangerouslySetInnerHTML={{ __html: formatMarkdownPreview(formData.question_text) }}
                     />
                     {formData.question_text_ur && (
                       <div
                         dir="rtl"
-                        className="font-urdu text-xl text-slate-900 border-t md:border-t-0 md:border-r border-slate-200 pt-2 md:pt-0 md:pr-3"
+                        className="font-urdu text-2xl leading-loose text-slate-900 border-t lg:border-t-0 lg:border-r border-slate-200 pt-2 lg:pt-0 lg:pr-4"
                         dangerouslySetInnerHTML={{ __html: formatMarkdownPreview(formData.question_text_ur) }}
                       />
                     )}
@@ -4816,30 +4867,27 @@ export default function QuestionBankManager({
 
                       <button
                         type="button"
-                        onClick={() => {
-                          setSubtypeManagerInitialTab("verbal_reasoning");
-                          setIsSubtypeManagerOpen(true);
-                        }}
-                        className="px-2.5 py-1.5 text-xs font-bold text-teal-800 bg-white hover:bg-teal-100 border border-teal-300 rounded-xl transition flex items-center gap-1 cursor-pointer shrink-0 shadow-2xs"
-                        title="Manage / Add Dynamic Verbal Reasoning Sub-Types"
+                        onClick={openTypesCrudModal}
+                        className="px-2.5 py-1.5 text-xs font-bold text-indigo-800 bg-white hover:bg-indigo-50 border border-indigo-300 rounded-xl transition flex items-center gap-1 cursor-pointer shrink-0 shadow-2xs"
+                        title="Manage Question Types, Sub-Types & Direction Groups (CRUD)"
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        <span>Manage Subtypes</span>
+                        <span>Manage Subtypes &amp; Groups</span>
                       </button>
                     </div>
                   </div>
 
                   {/* Quick Subtype Pills for Verbal */}
-                  <div className="flex items-center gap-1 overflow-x-auto py-0.5">
-                    {activeVerbalSubtypes.slice(0, 6).map((st) => (
+                  <div className="flex flex-wrap items-center gap-1.5 py-0.5">
+                    {activeVerbalSubtypes.slice(0, 8).map((st) => (
                       <button
                         key={st.code}
                         type="button"
                         onClick={() => switchVerbalSubType(st.code)}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 shrink-0 ${
+                        className={`px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 cursor-pointer ${
                           formData.vr_sub_type === st.code
                             ? "bg-teal-600 text-white shadow-2xs"
-                            : "bg-white text-slate-600 border border-teal-200 hover:bg-teal-50"
+                            : "bg-white text-slate-700 border border-teal-200 hover:bg-teal-50"
                         }`}
                       >
                         {renderSubtypeIcon(st.icon, "w-3.5 h-3.5")}
@@ -4853,16 +4901,16 @@ export default function QuestionBankManager({
                     const matchingGroups = directionGroups.filter((g) => g.subtype_code === formData.vr_sub_type);
                     const activeGroup = matchingGroups.find((g) => g.code === formData.vr_group_code);
                     return (
-                      <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200/80 space-y-2">
+                      <div className="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200/80 space-y-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <label className="text-xs font-extrabold text-indigo-950 flex items-center gap-1.5">
-                            <FileText className="w-3.5 h-3.5 text-indigo-600" />
+                          <label className="text-xs sm:text-sm font-extrabold text-indigo-950 flex items-center gap-1.5">
+                            <FileText className="w-4 h-4 text-indigo-600" />
                             <span>Direction Group / Question Class:</span>
                           </label>
                           <select
                             value={formData.vr_group_code}
                             onChange={(e) => setFormData((prev) => ({ ...prev, vr_group_code: e.target.value }))}
-                            className="px-3 py-1.5 bg-white border border-indigo-300 rounded-xl text-xs font-bold text-indigo-950 cursor-pointer"
+                            className="px-3.5 py-2 bg-white border border-indigo-300 rounded-xl text-xs sm:text-sm font-bold text-indigo-950 cursor-pointer"
                           >
                             <option value="">-- No Specific Direction Group --</option>
                             {matchingGroups.map((g) => (
@@ -4873,7 +4921,7 @@ export default function QuestionBankManager({
                           </select>
                         </div>
                         {activeGroup && (
-                          <div className="p-2.5 rounded-lg bg-white border border-indigo-100 text-xs space-y-1">
+                          <div className="p-3 rounded-xl bg-white border border-indigo-100 text-xs sm:text-sm space-y-1">
                             <p className="text-slate-800 font-medium">
                               <span className="font-bold text-indigo-700">Directions: </span>
                               {activeGroup.directions_en}
@@ -4885,7 +4933,7 @@ export default function QuestionBankManager({
                               </p>
                             )}
                             {activeGroup.requires_stem === 0 && (
-                              <p className="text-[11px] font-bold text-amber-700">
+                              <p className="text-xs font-bold text-amber-700">
                                 Note: This group is stemless — students only see the Directions and Options.
                               </p>
                             )}
@@ -4896,8 +4944,8 @@ export default function QuestionBankManager({
                   })()}
 
                   {/* Contextual Quick Demos per Subtype */}
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">Quick Demos:</span>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <span className="text-xs font-bold text-slate-500 uppercase">Quick Demos:</span>
                     {formData.vr_sub_type === "analogy" && (
                       <>
                         <button
@@ -6085,6 +6133,52 @@ export default function QuestionBankManager({
         initialParentType={subtypeManagerInitialTab}
         onSubtypesUpdated={loadDynamicSubtypes}
       />
+
+      {/* Full 3-Level Question Types, Sub-Types & Direction Groups CRUD Modal */}
+      {isTypesCrudModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+          <div className="bg-slate-50 rounded-3xl border border-slate-200 shadow-2xl w-full max-w-6xl max-h-[92vh] overflow-hidden flex flex-col">
+            <div className="px-6 py-4 bg-white border-b border-slate-200 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2.5">
+                <FolderTree className="w-5 h-5 text-indigo-600" />
+                <div>
+                  <h3 className="text-lg font-extrabold text-slate-900">
+                    Question Types, Sub-Types &amp; Direction Groups (CRUD)
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Changes sync automatically to the Question Bank filters and Add/Edit Question modal.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/admin/question-types"
+                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 transition"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Open Full Page</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={closeTypesCrudModal}
+                  className="px-4 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+            <div className="p-5 overflow-y-auto flex-1">
+              {isLoadingTypesCrud ? (
+                <div className="py-16 text-center text-sm font-semibold text-slate-500">
+                  Loading Question Types, Sub-Types &amp; Direction Groups...
+                </div>
+              ) : (
+                <QuestionTypesManager initialTypes={typesCrudData} />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Live CBT Exam Preview Modal */}
       {previewExamQuestion && (

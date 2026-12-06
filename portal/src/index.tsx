@@ -2906,20 +2906,23 @@ app.get('/exam/:examId', async (c) => {
                             </div>
                           )}
 
-                          {/* 5-Option Grid (A-E) for Verbal Reasoning */}
+                          {/* Option Grid (Single-Choice or Multi-Select) for Verbal Reasoning */}
                           <div class="space-y-2 pt-1">
                             <label class="block text-xs font-black uppercase text-slate-600 tracking-wider">
-                              {optData.sub_type === "odd_one_out"
+                              {optData.selection_mode === "multi"
+                                ? "Select All Correct Answers / تمام درست جوابات چنیں:"
+                                : optData.sub_type === "odd_one_out"
                                 ? "Select The Odd One Out / مختلف لفظ کا انتخاب کریں (5 Options A-E):"
                                 : "Select The Correct Answer / درست جواب چنیں (5 Options A-E):"}
                             </label>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                               {(Array.isArray(optData.options) ? optData.options : []).map((opt: any, oIdx: number) => {
                                 const optLetter = opt.label || String.fromCharCode(65 + oIdx);
+                                const isMulti = optData.selection_mode === "multi";
                                 return (
                                   <label class="option-label flex items-center gap-3 p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-blue-500 hover:bg-blue-50/30 cursor-pointer transition select-none group shadow-2xs">
                                     <input 
-                                      type="radio" 
+                                      type={isMulti ? "checkbox" : "radio"}
                                       name={`question_${q.id}`} 
                                       value={opt.id} 
                                       class="w-4 h-4 text-blue-600 bg-white border-slate-300 focus:ring-blue-500 shrink-0" 
@@ -3661,15 +3664,34 @@ app.post('/api/exams/:examId/submit', async (c) => {
       studentDisplay = matchedOpt ? `Figure ${matchedOpt.label || matchedOpt.id}${matchedOpt.text ? ` - ${matchedOpt.text}` : ''}` : `Figure ${studentAns || '(None selected)'}`;
       correctDisplay = correctOpt ? `Figure ${correctOpt.label || correctOpt.id}${correctOpt.text ? ` - ${correctOpt.text}` : ''}` : `Figure ${q.correct_answer}`;
     } else if (qType === "verbal_reasoning") {
-      const studentAns = body[`question_${q.id}`];
-      isCorrect = String(studentAns) === String(q.correct_answer);
-      marksAwarded = isCorrect ? q.marks : 0;
-      evalStatus = isCorrect ? "correct" : "incorrect";
       const opts = Array.isArray(optConfig.options) ? optConfig.options : [];
-      const matchedOpt = opts.find((o: any) => String(o.id) === String(studentAns));
-      const correctOpt = opts.find((o: any) => String(o.id) === String(q.correct_answer));
-      studentDisplay = matchedOpt ? `Option ${matchedOpt.label || matchedOpt.id}: ${matchedOpt.text}` : `Option ${studentAns || '(None selected)'}`;
-      correctDisplay = correctOpt ? `Option ${correctOpt.label || correctOpt.id}: ${correctOpt.text}` : `Option ${q.correct_answer}`;
+      if (optConfig.selection_mode === "multi") {
+        const rawStudent = body[`question_${q.id}`];
+        const studentArr = (Array.isArray(rawStudent) ? rawStudent : rawStudent ? [rawStudent] : []).map(String).sort();
+        let correctArr: string[] = [];
+        try {
+          const parsed = JSON.parse(q.correct_answer);
+          correctArr = Array.isArray(parsed) ? parsed.map(String).sort() : [String(parsed)];
+        } catch {
+          correctArr = String(q.correct_answer || "").split(",").map((s) => s.trim()).filter(Boolean).sort();
+        }
+        isCorrect = studentArr.length === correctArr.length && studentArr.every((v, i) => v === correctArr[i]);
+        marksAwarded = isCorrect ? q.marks : 0;
+        evalStatus = isCorrect ? "correct" : "incorrect";
+        studentDisplay = studentArr.length > 0
+          ? studentArr.map((id) => { const m = opts.find((o: any) => String(o.id) === id); return m ? `${m.label || m.id}: ${m.text}` : id; }).join(", ")
+          : "(None selected)";
+        correctDisplay = correctArr.map((id) => { const m = opts.find((o: any) => String(o.id) === id); return m ? `${m.label || m.id}: ${m.text}` : id; }).join(", ");
+      } else {
+        const studentAns = body[`question_${q.id}`];
+        isCorrect = String(studentAns) === String(q.correct_answer);
+        marksAwarded = isCorrect ? q.marks : 0;
+        evalStatus = isCorrect ? "correct" : "incorrect";
+        const matchedOpt = opts.find((o: any) => String(o.id) === String(studentAns));
+        const correctOpt = opts.find((o: any) => String(o.id) === String(q.correct_answer));
+        studentDisplay = matchedOpt ? `Option ${matchedOpt.label || matchedOpt.id}: ${matchedOpt.text}` : `Option ${studentAns || '(None selected)'}`;
+        correctDisplay = correctOpt ? `Option ${correctOpt.label || correctOpt.id}: ${correctOpt.text}` : `Option ${q.correct_answer}`;
+      }
     }
 
     score += marksAwarded;

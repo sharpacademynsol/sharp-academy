@@ -1,5 +1,6 @@
 import { query } from "@/lib/db";
 import { ensureQuestionTypesTable } from "@/app/api/admin/question-types/route";
+import { ensureSubtypesTable } from "@/app/api/admin/question-subtypes/route";
 import { ensureDirectionGroupsTable } from "@/app/api/admin/question-groups/route";
 import QuestionTypesManager from "./QuestionTypesManager";
 
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function QuestionTypesPage() {
   await ensureQuestionTypesTable();
+  await ensureSubtypesTable();
   await ensureDirectionGroupsTable();
 
   const typesRaw = await query(`SELECT * FROM question_types ORDER BY sort_order ASC, id ASC`);

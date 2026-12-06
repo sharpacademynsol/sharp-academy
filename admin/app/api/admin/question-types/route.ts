@@ -1,4 +1,5 @@
 import { execute, query } from "@/lib/db";
+import { ensureSubtypesTable } from "@/app/api/admin/question-subtypes/route";
 import { ensureDirectionGroupsTable } from "@/app/api/admin/question-groups/route";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -47,6 +48,7 @@ export async function ensureQuestionTypesTable() {
 export async function GET() {
   try {
     await ensureQuestionTypesTable();
+    await ensureSubtypesTable();
     await ensureDirectionGroupsTable();
     const types = await query(`SELECT * FROM question_types ORDER BY sort_order ASC, id ASC`);
     const typeCounts = await query<{ question_type: string; count: number }>(`

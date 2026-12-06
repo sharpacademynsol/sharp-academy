@@ -288,9 +288,11 @@ export default function BulkImportModal({
                   text: String(o.text || "")
                 }
           );
+          const isMultiVerbal = item.selection_mode === "multi" || Array.isArray(item.correct_answer);
           optionsJsonStr = JSON.stringify({
             sub_type: subCode,
             ...(rawGroupCode ? { group_code: rawGroupCode } : {}),
+            ...(isMultiVerbal ? { selection_mode: "multi" } : {}),
             options: formattedOpts
           });
         } else if (qType === "non_verbal") {

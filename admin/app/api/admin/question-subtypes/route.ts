@@ -21,7 +21,7 @@ export const ALL_DEFAULT_SUBTYPES = [
 ];
 
 // Helper to ensure table exists and is seeded
-async function ensureSubtypesTable() {
+export async function ensureSubtypesTable() {
   await execute(`
     CREATE TABLE IF NOT EXISTS question_subtypes (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -37,12 +37,12 @@ async function ensureSubtypesTable() {
     );
   `);
 
-  // Check count
-  const existing = await query<{ count: number }>(`SELECT COUNT(*) as count FROM question_subtypes`);
-  const count = existing[0]?.count || 0;
+  // Ensure all built-in subtypes exist without overwriting user-edited rows
+  const existingRows = await query<{ code: string }>(`SELECT code FROM question_subtypes`);
+  const existingCodes = new Set(existingRows.map((r) => String(r.code).toLowerCase()));
 
-  if (count === 0) {
-    for (const item of ALL_DEFAULT_SUBTYPES) {
+  for (const item of ALL_DEFAULT_SUBTYPES) {
+    if (!existingCodes.has(item.code.toLowerCase())) {
       await execute(`
         INSERT OR IGNORE INTO question_subtypes (
           parent_type, code, label, label_ur, description, icon, is_system, sort_order

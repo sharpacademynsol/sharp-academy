@@ -23,12 +23,12 @@ export async function ensureDirectionGroupsTable() {
     );
   `);
 
-  const existing = await query<{ count: number }>(`SELECT COUNT(*) as count FROM question_direction_groups`);
-  const count = existing[0]?.count || 0;
+  const existingRows = await query<{ code: string }>(`SELECT code FROM question_direction_groups`);
+  const existingCodes = new Set(existingRows.map((r) => String(r.code).toLowerCase()));
 
-  if (count === 0) {
-    for (let idx = 0; idx < BUILTIN_DIRECTION_GROUPS.length; idx++) {
-      const g = BUILTIN_DIRECTION_GROUPS[idx];
+  for (let idx = 0; idx < BUILTIN_DIRECTION_GROUPS.length; idx++) {
+    const g = BUILTIN_DIRECTION_GROUPS[idx];
+    if (!existingCodes.has(g.code.toLowerCase())) {
       await execute(
         `INSERT OR IGNORE INTO question_direction_groups (
           parent_type, subtype_code, code, title, title_ur,
