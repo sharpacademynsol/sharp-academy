@@ -71,6 +71,7 @@ export interface NonVerbalSlicerModalProps {
     difficulty: "easy" | "medium" | "hard";
   }) => void;
   initialCourseId?: string;
+  initialSubType?: string;
   exampleMode?: boolean;
 }
 
@@ -83,6 +84,7 @@ export default function NonVerbalSlicerModal({
   onImportSuccess,
   onApplyToManualEditor,
   initialCourseId,
+  initialSubType,
   exampleMode = false
 }: NonVerbalSlicerModalProps) {
   // Wizard Navigation
@@ -106,6 +108,20 @@ export default function NonVerbalSlicerModal({
 
   // Step 2: Presets & Slicer Boxes
   const [selectedPresetId, setSelectedPresetId] = useState<string>("series_4_5");
+
+  useEffect(() => {
+    if (!isOpen || !initialSubType) return;
+    const norm = initialSubType.toLowerCase();
+    const matched = LAYOUT_PRESETS.find(
+      (p) =>
+        p.subType.toLowerCase() === norm ||
+        (norm === "series" && p.subType === "completion_of_series") ||
+        (norm === "odd_one_out" && p.subType === "classification")
+    );
+    if (matched) {
+      setSelectedPresetId(matched.id);
+    }
+  }, [isOpen, initialSubType]);
   const [boxes, setBoxes] = useState<SlicerBox[]>([]);
   const [selectedBoxId, setSelectedBoxId] = useState<string | null>(null);
   const [isDrawingMode, setIsDrawingMode] = useState<boolean>(false);

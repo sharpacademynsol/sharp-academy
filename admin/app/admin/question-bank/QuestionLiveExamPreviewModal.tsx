@@ -20,16 +20,20 @@ import {
   Info
 } from "lucide-react";
 import { formatMarkdownPreview } from "@/lib/renderMath";
+import { QuestionDirectionGroup } from "@/lib/dynamicSubtypes";
+import { ProblemSequenceItem, applyGroupSequencePattern } from "./ProblemSequenceEditor";
 
 export interface QuestionLiveExamPreviewModalProps {
   question: any;
   courses?: Array<{ id: number | string; title: string }>;
+  directionGroups?: QuestionDirectionGroup[];
   onClose: () => void;
 }
 
 export function QuestionLiveExamPreviewModal({
   question,
   courses = [],
+  directionGroups = [],
   onClose
 }: QuestionLiveExamPreviewModalProps) {
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
@@ -89,16 +93,18 @@ export function QuestionLiveExamPreviewModal({
     return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
   };
 
-  // Determine non-verbal layout
+  // Determine non-verbal layout (mutually exclusive: Analogy / Matrix take priority over Sequence)
   const isAnalogy = subType === "analogy" || subType.includes("analogy");
   const isMatrix = subType === "matrix" || subType.includes("matrix");
   const isSequence =
-    subType === "series" ||
-    subType === "completion_of_series" ||
-    subType.includes("series") ||
-    subType.includes("completion") ||
-    optData?.target_slot !== undefined ||
-    optData?.target_placeholder !== undefined;
+    !isAnalogy &&
+    !isMatrix &&
+    (subType === "series" ||
+      subType === "completion_of_series" ||
+      subType.includes("series") ||
+      subType.includes("completion") ||
+      optData?.target_slot !== undefined ||
+      optData?.target_placeholder !== undefined);
 
   const targetSlot =
     typeof optData?.target_slot === "number" && optData.target_slot >= 0
@@ -257,6 +263,47 @@ export function QuestionLiveExamPreviewModal({
           {qType === "non_verbal" && (
             <div className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-4">
               
+              {/* Case 0: Custom Problem Sequence & Connectors (from question or assigned Direction Group) */}
+              {(() => {
+                let effectiveSeq: ProblemSequenceItem[] | null = null;
+                if (
+                  Array.isArray(optData?.problem_sequence) &&
+                  optData.problem_sequence.some((i: any) => i.kind === "symbol")
+                ) {
+                  effectiveSeq = optData.problem_sequence;
+                } else if (optData?.group_code && problemImages.length > 0) {
+                  const grp = directionGroups.find((g) => g.code === optData.group_code);
+                  if (grp?.example_json) {
+                    try {
+                      const grpEx = JSON.parse(grp.example_json);
+                      effectiveSeq = applyGroupSequencePattern(grpEx?.problem_sequence, problemImages);
+                    } catch {}
+                  }
+                }
+                return effectiveSeq ? (
+                  <div className="flex flex-wrap items-center justify-center gap-3 py-2">
+                    {effectiveSeq.map((item: any, sIdx: number) =>
+                      item.kind === "image" ? (
+                        <div key={item.id || sIdx} className="w-20 h-20 sm:w-24 sm:h-24 bg-white rounded-2xl border-2 border-slate-200 flex items-center justify-center p-2 shadow-xs">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={item.image_url} alt={item.label || `Figure ${sIdx + 1}`} className="max-h-full max-w-full object-contain" />
+                        </div>
+                      ) : (
+                        <span
+                          key={item.id || sIdx}
+                          className={
+                            item.text === "?"
+                              ? "w-20 h-20 sm:w-24 sm:h-24 bg-amber-50 rounded-2xl border-2 border-dashed border-amber-500 flex items-center justify-center text-3xl font-black text-amber-700"
+                              : "px-2 text-2xl font-black text-indigo-700 select-none"
+                          }
+                        >
+                          {item.text}
+                        </span>
+                      )
+                    )}
+                  </div>
+                ) : (
+                  <>
               {/* Case A: Sequence / Series */}
               {isSequence && problemImages.length > 0 && (
                 <div>
@@ -436,6 +483,9 @@ export function QuestionLiveExamPreviewModal({
                   })()}
                 </div>
               )}
+                  </>
+                );
+              })()}
 
               {/* Case D: General Non-Verbal Stimulus Figures (e.g. Paper Folding, Lateral Inversion) */}
               {!isSequence && !isAnalogy && !isMatrix && problemImages.length > 0 && (

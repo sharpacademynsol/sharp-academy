@@ -1,4 +1,6 @@
 import { query } from "@/lib/db";
+import { ensureSubtypesTable } from "@/app/api/admin/question-subtypes/route";
+import { ensureDirectionGroupsTable } from "@/app/api/admin/question-groups/route";
 import QuestionBankManager from "./QuestionBankManager";
 
 export const dynamic = "force-dynamic";
@@ -80,13 +82,68 @@ export default async function QuestionBankPage() {
   // They are loaded on demand based on user-selected filter criteria
   const initialQuestions: any[] = [];
 
+  // Load subtypes & direction groups with live counts on SSR so syllabus cards show real counts immediately
+  let initialSubtypes: any[] = [];
+  let initialDirectionGroups: any[] = [];
+  try {
+    await ensureSubtypesTable();
+    await ensureDirectionGroupsTable();
+
+    const [subRows, subCounts, grpRows, grpCounts] = await Promise.all([
+      query<any>(`SELECT * FROM question_subtypes ORDER BY sort_order ASC, id ASC`),
+      query<{ sub_type: string; count: number }>(`
+        SELECT json_extract(options_json, '$.sub_type') as sub_type, COUNT(*) as count
+        FROM question_bank
+        WHERE options_json IS NOT NULL
+        GROUP BY json_extract(options_json, '$.sub_type')
+      `),
+      query<any>(`SELECT * FROM question_direction_groups ORDER BY sort_order ASC, id ASC`),
+      query<{ group_code: string; count: number }>(`
+        SELECT json_extract(options_json, '$.group_code') as group_code, COUNT(*) as count
+        FROM question_bank
+        WHERE options_json IS NOT NULL
+        GROUP BY json_extract(options_json, '$.group_code')
+      `),
+    ]);
+
+    const subCountMap = new Map<string, number>();
+    (Array.isArray(subCounts) ? subCounts : []).forEach((c) => {
+      if (c.sub_type) {
+        const key = String(c.sub_type).toLowerCase();
+        subCountMap.set(key, (subCountMap.get(key) || 0) + (Number(c.count) || 0));
+      }
+    });
+
+    const grpCountMap = new Map<string, number>();
+    (Array.isArray(grpCounts) ? grpCounts : []).forEach((c) => {
+      if (c.group_code) {
+        const key = String(c.group_code).toLowerCase();
+        grpCountMap.set(key, (grpCountMap.get(key) || 0) + (Number(c.count) || 0));
+      }
+    });
+
+    initialSubtypes = (Array.isArray(subRows) ? subRows : []).map((st) => ({
+      ...st,
+      question_count: subCountMap.get(String(st.code).toLowerCase()) || 0,
+    }));
+
+    initialDirectionGroups = (Array.isArray(grpRows) ? grpRows : []).map((g) => ({
+      ...g,
+      question_count: grpCountMap.get(String(g.code).toLowerCase()) || 0,
+    }));
+  } catch (e) {
+    console.warn("[QuestionBankPage] Failed to preload subtypes/groups:", e);
+  }
+
   return (
     <div className="w-full space-y-4">
       <QuestionBankManager 
         courses={courses}
         subjects={subjects}
         stats={stats} 
-        initialQuestions={initialQuestions} 
+        initialQuestions={initialQuestions}
+        initialSubtypes={initialSubtypes}
+        initialDirectionGroups={initialDirectionGroups}
       />
     </div>
   );

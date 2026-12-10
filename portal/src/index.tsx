@@ -2301,14 +2301,34 @@ app.get('/exam/:examId', async (c) => {
                                 <span class="font-bold">Hint: </span>{grp.hint_en}
                               </p>
                             )}
-                            {ex && (ex.prompt || ex.answer || (Array.isArray(ex.problem_images) && ex.problem_images.length > 0)) && (
+                            {ex && (ex.prompt || ex.prompt_ur || ex.answer || (Array.isArray(ex.problem_images) && ex.problem_images.length > 0) || (Array.isArray(ex.problem_sequence) && ex.problem_sequence.length > 0)) && (
                               <details class="text-xs text-indigo-900 pt-1">
                                 <summary class="font-bold cursor-pointer hover:underline select-none">
                                   View Example &amp; Solution
                                 </summary>
                                 <div class="mt-2 p-3 rounded-xl bg-white border border-indigo-100 space-y-2.5">
                                   {ex.prompt && <div class="font-bold text-slate-900">{ex.prompt}</div>}
-                                  {Array.isArray(ex.problem_images) && ex.problem_images.length > 0 && (
+                                  {ex.prompt_ur && (
+                                    <div dir="rtl" class="font-urdu text-lg leading-loose text-slate-900">{ex.prompt_ur}</div>
+                                  )}
+                                  {Array.isArray(ex.problem_sequence) && ex.problem_sequence.length > 0 ? (
+                                    <div class="space-y-1">
+                                      <div class="text-[10px] font-bold uppercase text-slate-500">Problem Figures:</div>
+                                      <div class="flex flex-wrap items-center gap-2">
+                                        {ex.problem_sequence.map((item: any, pIdx: number) =>
+                                          item.kind === "image" ? (
+                                            <div class="w-16 h-16 rounded-lg border border-slate-200 bg-slate-50 p-1 flex items-center justify-center">
+                                              <img src={item.image_url} alt={item.label || `Example ${pIdx + 1}`} class="max-h-full max-w-full object-contain" />
+                                            </div>
+                                          ) : (
+                                            <span class={item.text === "?" ? "w-16 h-16 rounded-lg border-2 border-dashed border-amber-400 bg-amber-50 text-amber-600 font-black text-xl flex items-center justify-center" : "px-2 font-black text-xl text-slate-700"}>
+                                              {item.text}
+                                            </span>
+                                          )
+                                        )}
+                                      </div>
+                                    </div>
+                                  ) : Array.isArray(ex.problem_images) && ex.problem_images.length > 0 ? (
                                     <div class="space-y-1">
                                       <div class="text-[10px] font-bold uppercase text-slate-500">Problem Figures:</div>
                                       <div class="flex flex-wrap gap-2">
@@ -2319,7 +2339,7 @@ app.get('/exam/:examId', async (c) => {
                                         ))}
                                       </div>
                                     </div>
-                                  )}
+                                  ) : null}
                                   {Array.isArray(ex.options) && ex.options.length > 0 && (
                                     ex.options.some((o: any) => typeof o === "object" && o?.image_url) ? (
                                       <div class="space-y-1">
@@ -2339,6 +2359,7 @@ app.get('/exam/:examId', async (c) => {
                                   )}
                                   {ex.answer && <div class="font-bold text-emerald-700">Answer: {ex.answer}</div>}
                                   {ex.explanation && <div class="text-slate-600"><span class="font-bold">Solution:</span> {ex.explanation}</div>}
+                                  {ex.explanation_ur && <div dir="rtl" class="font-urdu text-lg leading-loose text-slate-700">{ex.explanation_ur}</div>}
                                 </div>
                               </details>
                             )}
@@ -2583,51 +2604,118 @@ app.get('/exam/:examId', async (c) => {
                       {/* ==================================================== */}
                       {/* 9. NON-VERBAL INTELLIGENCE (AUTHENTIC CLEAN RENDERING) */}
                       {/* ==================================================== */}
-                      {qType === "non_verbal" && (
+                      {qType === "non_verbal" && (() => {
+                        const problemImages: string[] = Array.isArray(optData.problem_images) ? optData.problem_images : [];
+                        let effectiveSeq: any[] | null = null;
+                        if (Array.isArray(optData.problem_sequence) && optData.problem_sequence.some((i: any) => i.kind === "symbol")) {
+                          effectiveSeq = optData.problem_sequence;
+                        } else if (optData.group_code && problemImages.length > 0) {
+                          const grp = directionGroupMap.get(String(optData.group_code));
+                          if (grp?.example_json) {
+                            try {
+                              const grpEx = JSON.parse(grp.example_json);
+                              const tmpl = grpEx?.problem_sequence;
+                              if (Array.isArray(tmpl) && tmpl.some((i: any) => i.kind === "symbol")) {
+                                let imgIdx = 0;
+                                effectiveSeq = [];
+                                for (const item of tmpl) {
+                                  if (item.kind === "image") {
+                                    if (imgIdx < problemImages.length) {
+                                      effectiveSeq.push({ kind: "image", image_url: problemImages[imgIdx], label: `Fig ${imgIdx + 1}` });
+                                      imgIdx++;
+                                    }
+                                  } else {
+                                    effectiveSeq.push({ kind: "symbol", text: item.text });
+                                  }
+                                }
+                                while (imgIdx < problemImages.length) {
+                                  effectiveSeq.push({ kind: "image", image_url: problemImages[imgIdx], label: `Fig ${imgIdx + 1}` });
+                                  imgIdx++;
+                                }
+                              }
+                            } catch {}
+                          }
+                        }
+
+                        const targetSlot = typeof optData.target_slot === "number" && optData.target_slot >= 0
+                          ? optData.target_slot
+                          : problemImages.length;
+
+                        return (
                         <div class="pt-2 space-y-4">
-                          
+                          {effectiveSeq ? (
+                            <div class="p-4 sm:p-5 rounded-2xl bg-indigo-50/40 border border-indigo-200 space-y-3">
+                              <span class="text-[11px] font-black uppercase tracking-wider text-indigo-900 block">
+                                Problem Figures Pattern:
+                              </span>
+                              <div class="flex flex-wrap items-center justify-center gap-3 py-2">
+                                {effectiveSeq.map((item: any, sIdx: number) =>
+                                  item.kind === "image" ? (
+                                    <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl border border-slate-200 bg-white p-2 flex items-center justify-center shadow-xs">
+                                      <img src={item.image_url} alt={item.label || `Figure ${sIdx + 1}`} class="max-h-full max-w-full object-contain" />
+                                    </div>
+                                  ) : (
+                                    <span class={item.text === "?" ? "w-20 h-20 sm:w-24 sm:h-24 rounded-xl border-2 border-dashed border-amber-500 bg-amber-100/60 flex items-center justify-center text-2xl font-black text-amber-700" : "px-2 font-black text-2xl text-indigo-700 select-none"}>
+                                      {item.text}
+                                    </span>
+                                  )
+                                )}
+                              </div>
+                            </div>
+                          ) : (
+                            <>
                           {/* SUBTYPE 1: SERIES / SEQUENCE & GENERAL NON-VERBAL */}
                           {(!optData.sub_type ||
                             optData.sub_type === "series" ||
                             optData.sub_type === "completion_of_series" ||
                             optData.sub_type.includes("series") ||
-                            (!["analogy", "matrix"].includes(optData.sub_type) && (optData.problem_images || []).length > 0)) && (
+                            (!["analogy", "matrix"].includes(optData.sub_type) && problemImages.length > 0)) && (
                             <div class="p-4 sm:p-5 rounded-2xl bg-amber-50/50 border border-amber-200 space-y-3">
                               <span class="text-[11px] font-black uppercase tracking-wider text-amber-900 block">
-                                Problem Sequence Strip (Left to Right Transformation):
+                                Problem Sequence Strip (Target at Slot {targetSlot + 1}):
                               </span>
                               <div class="flex items-center gap-2.5 sm:gap-4 overflow-x-auto pb-2 pt-1">
-                                {(Array.isArray(optData.problem_images) ? optData.problem_images : []).map((imgUrl: string, pIdx: number) => (
-                                  <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-                                    <div class="flex flex-col items-center">
-                                      <span class="text-[10px] font-bold text-slate-500 mb-1">Figure {pIdx + 1}</span>
-                                      <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl border border-slate-200 bg-white p-2 flex items-center justify-center shadow-xs">
-                                        {imgUrl ? (
-                                          <img src={imgUrl} alt={`Problem ${pIdx + 1}`} class="max-h-full max-w-full object-contain" />
-                                        ) : (
-                                          <span class="text-xs text-slate-400 font-bold">Fig {pIdx + 1}</span>
-                                        )}
-                                      </div>
+                                {Array.from({ length: problemImages.length + 1 }).map((_, sIdx) => {
+                                  const isTarget = sIdx === targetSlot;
+                                  const imgUrl = sIdx < problemImages.length ? problemImages[sIdx] : null;
+                                  return (
+                                    <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                                      {isTarget && (
+                                        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                                          <div class="flex flex-col items-center shrink-0">
+                                            <span class="text-[10px] font-bold text-amber-800 mb-1">Target (?)</span>
+                                            <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl border-2 border-dashed border-amber-500 bg-amber-100/60 flex flex-col items-center justify-center text-amber-700 animate-pulse">
+                                              {optData.target_image_url ? (
+                                                <img src={optData.target_image_url} alt="Target (?)" class="max-h-full max-w-full object-contain p-1" />
+                                              ) : (
+                                                <>
+                                                  <span class="text-2xl font-black">?</span>
+                                                  <span class="text-[9px] font-bold text-amber-800">Missing</span>
+                                                </>
+                                              )}
+                                            </div>
+                                          </div>
+                                          {sIdx < problemImages.length && (
+                                            <span class="text-amber-600 font-black text-xl select-none">&rarr;</span>
+                                          )}
+                                        </div>
+                                      )}
+                                      {imgUrl && (
+                                        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                                          <div class="flex flex-col items-center">
+                                            <span class="text-[10px] font-bold text-slate-500 mb-1">Figure {sIdx + 1}</span>
+                                            <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl border border-slate-200 bg-white p-2 flex items-center justify-center shadow-xs">
+                                              <img src={imgUrl} alt={`Problem ${sIdx + 1}`} class="max-h-full max-w-full object-contain" />
+                                            </div>
+                                          </div>
+                                          {(sIdx < problemImages.length - 1 || targetSlot > sIdx) && (
+                                            <span class="text-slate-400 font-bold text-lg select-none">&rarr;</span>
+                                          )}
+                                        </div>
+                                      )}
                                     </div>
-                                    {pIdx < (optData.problem_images || []).length - 1 && (
-                                      <span class="text-slate-400 font-bold text-lg select-none">&rarr;</span>
-                                    )}
-                                  </div>
-                                ))}
-                                <span class="text-amber-600 font-black text-xl select-none">&rarr;</span>
-                                <div class="flex flex-col items-center shrink-0">
-                                  <span class="text-[10px] font-bold text-amber-800 mb-1">Next (?)</span>
-                                  <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl border-2 border-dashed border-amber-500 bg-amber-100/60 flex flex-col items-center justify-center text-amber-700 animate-pulse">
-                                    {optData.target_image_url ? (
-                                      <img src={optData.target_image_url} alt="Target (?)" class="max-h-full max-w-full object-contain p-1" />
-                                    ) : (
-                                      <>
-                                        <span class="text-2xl font-black">?</span>
-                                        <span class="text-[9px] font-bold text-amber-800">Missing</span>
-                                      </>
-                                    )}
-                                  </div>
-                                </div>
+                                  );
+                                })}
                               </div>
                             </div>
                           )}
@@ -2736,6 +2824,8 @@ app.get('/exam/:examId', async (c) => {
                               )}
                             </div>
                           )}
+                            </>
+                          )}
 
                           {/* SUBTYPE 4: ODD ONE OUT NOTICE */}
                           {optData.sub_type === "odd_one_out" && (
@@ -2788,7 +2878,8 @@ app.get('/exam/:examId', async (c) => {
                             </div>
                           </div>
                         </div>
-                      )}
+                        );
+                      })()}
 
                       {/* ==================================================== */}
                       {/* 10. VERBAL REASONING (5 OPTIONS A-E SUPPORT)         */}

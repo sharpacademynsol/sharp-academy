@@ -22,6 +22,7 @@ import {
   Scissors
 } from "lucide-react";
 import NonVerbalSlicerModal from "../question-bank/NonVerbalSlicerModal";
+import ProblemSequenceEditor, { ProblemSequenceItem, imagesToSequence } from "../question-bank/ProblemSequenceEditor";
 
 export interface QuestionDirectionGroupNode {
   id: number;
@@ -220,10 +221,13 @@ export default function QuestionTypesManager({
   const [groupHintEn, setGroupHintEn] = useState("");
   const [groupHintUr, setGroupHintUr] = useState("");
   const [groupExPrompt, setGroupExPrompt] = useState("");
+  const [groupExPromptUr, setGroupExPromptUr] = useState("");
   const [groupExOptions, setGroupExOptions] = useState("");
   const [groupExAnswer, setGroupExAnswer] = useState("");
   const [groupExExplanation, setGroupExExplanation] = useState("");
+  const [groupExExplanationUr, setGroupExExplanationUr] = useState("");
   const [groupExProblemImages, setGroupExProblemImages] = useState<string[]>([]);
+  const [groupExProblemSequence, setGroupExProblemSequence] = useState<ProblemSequenceItem[]>([]);
   const [groupExVisualOptions, setGroupExVisualOptions] = useState<Array<{ id: string; label: string; image_url: string; text?: string }>>([]);
   const [isExampleSlicerOpen, setIsExampleSlicerOpen] = useState(false);
   const [groupRequiresStem, setGroupRequiresStem] = useState(true);
@@ -242,10 +246,13 @@ export default function QuestionTypesManager({
     setGroupHintEn("");
     setGroupHintUr("");
     setGroupExPrompt("");
+    setGroupExPromptUr("");
     setGroupExOptions("");
     setGroupExAnswer("");
     setGroupExExplanation("");
+    setGroupExExplanationUr("");
     setGroupExProblemImages([]);
+    setGroupExProblemSequence([]);
     setGroupExVisualOptions([]);
     setGroupRequiresStem(true);
     setGroupModalOpen(true);
@@ -268,11 +275,18 @@ export default function QuestionTypesManager({
       if (g.example_json) ex = JSON.parse(g.example_json);
     } catch {}
     setGroupExPrompt(ex.prompt || "");
+    setGroupExPromptUr(ex.prompt_ur || "");
     const visualOpts = Array.isArray(ex.options) && ex.options.some((o: any) => typeof o === "object" && o?.image_url)
       ? ex.options
       : [];
     setGroupExVisualOptions(visualOpts);
-    setGroupExProblemImages(Array.isArray(ex.problem_images) ? ex.problem_images : []);
+    const pImgs = Array.isArray(ex.problem_images) ? ex.problem_images : [];
+    setGroupExProblemImages(pImgs);
+    setGroupExProblemSequence(
+      Array.isArray(ex.problem_sequence) && ex.problem_sequence.length > 0
+        ? ex.problem_sequence
+        : imagesToSequence(pImgs)
+    );
     setGroupExOptions(
       visualOpts.length > 0
         ? ""
@@ -282,6 +296,7 @@ export default function QuestionTypesManager({
     );
     setGroupExAnswer(ex.answer || "");
     setGroupExExplanation(ex.explanation || "");
+    setGroupExExplanationUr(ex.explanation_ur || "");
     setGroupRequiresStem(g.requires_stem !== 0);
     setGroupModalOpen(true);
   };
@@ -291,12 +306,18 @@ export default function QuestionTypesManager({
     if (!groupTitle.trim() || !groupDirEn.trim()) return;
     setIsSavingGroup(true);
     try {
-      const hasVisualExample = groupExProblemImages.length > 0 || groupExVisualOptions.length > 0;
+      const seqImages = groupExProblemSequence
+        .filter((item): item is Extract<ProblemSequenceItem, { kind: "image" }> => item.kind === "image")
+        .map((item) => item.image_url);
+      const effectiveProblemImages = seqImages.length > 0 ? seqImages : groupExProblemImages;
+      const hasVisualExample = effectiveProblemImages.length > 0 || groupExProblemSequence.length > 0 || groupExVisualOptions.length > 0;
       const exampleObj =
-        groupExPrompt.trim() || groupExOptions.trim() || groupExAnswer.trim() || hasVisualExample
+        groupExPrompt.trim() || groupExPromptUr.trim() || groupExOptions.trim() || groupExAnswer.trim() || hasVisualExample
           ? {
               prompt: groupExPrompt.trim(),
-              ...(groupExProblemImages.length > 0 ? { problem_images: groupExProblemImages } : {}),
+              ...(groupExPromptUr.trim() ? { prompt_ur: groupExPromptUr.trim() } : {}),
+              ...(effectiveProblemImages.length > 0 ? { problem_images: effectiveProblemImages } : {}),
+              ...(groupExProblemSequence.length > 0 ? { problem_sequence: groupExProblemSequence } : {}),
               options:
                 groupExVisualOptions.length > 0
                   ? groupExVisualOptions
@@ -306,6 +327,7 @@ export default function QuestionTypesManager({
                       .filter(Boolean),
               answer: groupExAnswer.trim(),
               explanation: groupExExplanation.trim(),
+              ...(groupExExplanationUr.trim() ? { explanation_ur: groupExExplanationUr.trim() } : {}),
             }
           : null;
 
@@ -1204,7 +1226,7 @@ export default function QuestionTypesManager({
                                         try {
                                           if (g.example_json) ex = JSON.parse(g.example_json);
                                         } catch {}
-                                        if (!ex || (!ex.prompt && !ex.answer && !(Array.isArray(ex.problem_images) && ex.problem_images.length > 0))) {
+                                         if (!ex || (!ex.prompt && !ex.prompt_ur && !ex.answer && !(Array.isArray(ex.problem_images) && ex.problem_images.length > 0) && !(Array.isArray(ex.problem_sequence) && ex.problem_sequence.length > 0))) {
                                           return null;
                                         }
                                         return (
@@ -1214,7 +1236,36 @@ export default function QuestionTypesManager({
                                             </summary>
                                             <div className="mt-2 p-3 rounded-xl bg-white border border-indigo-100 space-y-2.5">
                                               {ex.prompt && <div className="text-slate-900">{renderBilingualLines(ex.prompt)}</div>}
-                                              {Array.isArray(ex.problem_images) && ex.problem_images.length > 0 && (
+                                              {ex.prompt_ur && (
+                                                <div dir="rtl" className="font-urdu text-lg leading-loose text-slate-900">
+                                                  {renderUrduWithLtrRuns(ex.prompt_ur)}
+                                                </div>
+                                              )}
+                                              {Array.isArray(ex.problem_sequence) && ex.problem_sequence.length > 0 ? (
+                                                <div className="space-y-1">
+                                                  <div className="text-[10px] font-bold uppercase text-slate-500">Problem Figures:</div>
+                                                  <div className="flex flex-wrap items-center gap-2">
+                                                    {ex.problem_sequence.map((item: any, sIdx: number) =>
+                                                      item.kind === "image" ? (
+                                                        <div key={item.id || sIdx} className="w-14 h-14 rounded-lg border border-slate-200 bg-slate-50 p-1 flex items-center justify-center">
+                                                          <img src={item.image_url} alt={item.label || `Fig ${sIdx + 1}`} className="max-h-full max-w-full object-contain" />
+                                                        </div>
+                                                      ) : (
+                                                        <span
+                                                          key={item.id || sIdx}
+                                                          className={`px-2 py-1 rounded-lg font-black ${
+                                                            item.text === "?"
+                                                              ? "w-14 h-14 border-2 border-dashed border-amber-400 bg-amber-50 text-amber-600 text-lg flex items-center justify-center"
+                                                              : "text-lg text-slate-700"
+                                                          }`}
+                                                        >
+                                                          {item.text}
+                                                        </span>
+                                                      )
+                                                    )}
+                                                  </div>
+                                                </div>
+                                              ) : Array.isArray(ex.problem_images) && ex.problem_images.length > 0 ? (
                                                 <div className="space-y-1">
                                                   <div className="text-[10px] font-bold uppercase text-slate-500">Problem Figures:</div>
                                                   <div className="flex flex-wrap gap-2">
@@ -1225,7 +1276,7 @@ export default function QuestionTypesManager({
                                                     ))}
                                                   </div>
                                                 </div>
-                                              )}
+                                              ) : null}
                                               {Array.isArray(ex.options) && ex.options.length > 0 && (
                                                 ex.options.some((o: any) => typeof o === "object" && o?.image_url) ? (
                                                   <div className="space-y-1">
@@ -1247,10 +1298,15 @@ export default function QuestionTypesManager({
                                                 )
                                               )}
                                               {ex.answer && <div className="font-bold text-emerald-700">Answer: {ex.answer}</div>}
-                                              {ex.explanation && (
+                                              {(ex.explanation || ex.explanation_ur) && (
                                                 <div className="text-slate-600 space-y-1">
                                                   <div className="font-bold text-slate-700">Solution:</div>
-                                                  {renderBilingualLines(ex.explanation, true)}
+                                                  {ex.explanation && renderBilingualLines(ex.explanation, true)}
+                                                  {ex.explanation_ur && (
+                                                    <div dir="rtl" className="font-urdu text-base sm:text-lg leading-loose text-slate-800">
+                                                      {renderUrduWithLtrRuns(ex.explanation_ur)}
+                                                    </div>
+                                                  )}
                                                 </div>
                                               )}
                                             </div>
@@ -1426,16 +1482,30 @@ export default function QuestionTypesManager({
                 </button>
               </div>
 
-              {(groupExProblemImages.length > 0 || groupExVisualOptions.length > 0) && (
-                <div className="p-3 rounded-xl bg-white border border-orange-200 space-y-2.5">
+              {/* Flexible Problem Figures & Connectors Sequence Builder */}
+              <ProblemSequenceEditor
+                items={groupExProblemSequence}
+                onChange={(next) => {
+                  setGroupExProblemSequence(next);
+                  setGroupExProblemImages(
+                    next
+                      .filter((i): i is Extract<ProblemSequenceItem, { kind: "image" }> => i.kind === "image")
+                      .map((i) => i.image_url)
+                  );
+                }}
+              />
+
+              {groupExVisualOptions.length > 0 && (
+                <div className="p-3 rounded-xl bg-white border border-orange-200 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold text-orange-800 uppercase">
-                      Visual Example Figures Attached
+                      Answer Figures (Options)
                     </span>
                     <button
                       type="button"
                       onClick={() => {
                         setGroupExProblemImages([]);
+                        setGroupExProblemSequence([]);
                         setGroupExVisualOptions([]);
                       }}
                       className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
@@ -1443,57 +1513,37 @@ export default function QuestionTypesManager({
                       Clear Visuals
                     </button>
                   </div>
-                  {groupExProblemImages.length > 0 && (
-                    <div className="space-y-1.5">
-                      <div className="text-[11px] font-bold text-slate-600 uppercase">Problem Figures (Question):</div>
-                      <div className="flex flex-wrap gap-2">
-                        {groupExProblemImages.map((img, idx) => (
-                          <div key={idx} className="w-16 rounded-lg border border-slate-200 bg-slate-50 p-1 flex flex-col items-center gap-0.5">
-                            <span className="text-[9px] font-bold text-slate-400">Fig {idx + 1}</span>
-                            <div className="h-12 w-12 flex items-center justify-center">
-                              <img src={img} alt={`Problem ${idx + 1}`} className="max-h-full max-w-full object-contain" />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {groupExVisualOptions.length > 0 && (
-                    <div className="space-y-1.5">
-                      <div className="text-[11px] font-bold text-slate-600 uppercase">Answer Figures (Options):</div>
-                      <div className="flex flex-wrap gap-2">
-                        {groupExVisualOptions.map((opt, idx) => {
-                          const optLabel = opt.label || String.fromCharCode(65 + idx);
-                          const isCorrectOpt =
-                            groupExAnswer.toLowerCase().includes(`(${optLabel.toLowerCase()})`) ||
-                            groupExAnswer.toLowerCase().includes(`option ${optLabel.toLowerCase()}`);
-                          return (
-                            <div
-                              key={opt.id || idx}
-                              className={`w-16 rounded-lg border p-1 flex flex-col items-center gap-0.5 ${
-                                isCorrectOpt
-                                  ? "border-emerald-400 bg-emerald-50 ring-1 ring-emerald-400"
-                                  : "border-slate-200 bg-slate-50"
-                              }`}
-                            >
-                              <span className={`text-[10px] font-black ${isCorrectOpt ? "text-emerald-700" : "text-slate-600"}`}>
-                                {optLabel} {isCorrectOpt ? "✓" : ""}
-                              </span>
-                              {opt.image_url && (
-                                <img src={opt.image_url} alt={optLabel} className="h-12 w-12 object-contain" />
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {groupExVisualOptions.map((opt, idx) => {
+                      const optLabel = opt.label || String.fromCharCode(65 + idx);
+                      const isCorrectOpt =
+                        groupExAnswer.toLowerCase().includes(`(${optLabel.toLowerCase()})`) ||
+                        groupExAnswer.toLowerCase().includes(`option ${optLabel.toLowerCase()}`);
+                      return (
+                        <div
+                          key={opt.id || idx}
+                          className={`w-16 rounded-lg border p-1 flex flex-col items-center gap-0.5 ${
+                            isCorrectOpt
+                              ? "border-emerald-400 bg-emerald-50 ring-1 ring-emerald-400"
+                              : "border-slate-200 bg-slate-50"
+                          }`}
+                        >
+                          <span className={`text-[10px] font-black ${isCorrectOpt ? "text-emerald-700" : "text-slate-600"}`}>
+                            {optLabel} {isCorrectOpt ? "✓" : ""}
+                          </span>
+                          {opt.image_url && (
+                            <img src={opt.image_url} alt={optLabel} className="h-12 w-12 object-contain" />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="sm:col-span-2 space-y-1">
-                  <label className="block text-[11px] font-bold text-slate-600 uppercase">Example Question / Prompt</label>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase">Example Question / Prompt (English)</label>
                   <input
                     type="text"
                     value={groupExPrompt}
@@ -1502,6 +1552,18 @@ export default function QuestionTypesManager({
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"
                   />
                 </div>
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-bold text-emerald-700 uppercase">Example Question / Prompt (Urdu — Optional)</label>
+                  <input
+                    type="text"
+                    dir="rtl"
+                    value={groupExPromptUr}
+                    onChange={(e) => setGroupExPromptUr(e.target.value)}
+                    placeholder="اردو مثال کا سوال (اختیاری)..."
+                    className="w-full px-3 py-1.5 rounded-xl border border-emerald-200 font-urdu text-lg bg-white"
+                  />
+                </div>
+
                 {groupExVisualOptions.length === 0 && (
                   <div className="space-y-1">
                     <label className="block text-[11px] font-bold text-slate-600 uppercase">Example Options (Comma-Separated)</label>
@@ -1514,7 +1576,7 @@ export default function QuestionTypesManager({
                     />
                   </div>
                 )}
-                <div className="space-y-1">
+                <div className={`${groupExVisualOptions.length > 0 ? "lg:col-span-2" : ""} space-y-1`}>
                   <label className="block text-[11px] font-bold text-emerald-700 uppercase">Correct Option / Answer</label>
                   <input
                     type="text"
@@ -1524,14 +1586,26 @@ export default function QuestionTypesManager({
                     className="w-full px-3 py-2 rounded-xl border border-emerald-200 text-sm font-semibold bg-white"
                   />
                 </div>
-                <div className={`${groupExVisualOptions.length > 0 ? "" : "sm:col-span-2"} space-y-1`}>
-                  <label className="block text-[11px] font-bold text-slate-600 uppercase">Solution / Explanation</label>
-                  <input
-                    type="text"
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-bold text-slate-600 uppercase">Solution / Explanation (English)</label>
+                  <textarea
+                    rows={2}
                     value={groupExExplanation}
                     onChange={(e) => setGroupExExplanation(e.target.value)}
                     placeholder="Step-by-step explanation for the example"
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-bold text-emerald-700 uppercase">Solution / Explanation (Urdu — Optional)</label>
+                  <textarea
+                    rows={2}
+                    dir="rtl"
+                    value={groupExExplanationUr}
+                    onChange={(e) => setGroupExExplanationUr(e.target.value)}
+                    placeholder="مثال کی وضاحت اردو میں (اختیاری)..."
+                    className="w-full px-3 py-2 rounded-xl border border-emerald-200 font-urdu text-lg leading-loose bg-white"
                   />
                 </div>
               </div>
@@ -1574,7 +1648,9 @@ export default function QuestionTypesManager({
         courses={[]}
         exampleMode={true}
         onApplyToManualEditor={(data) => {
-          setGroupExProblemImages(data.problemImages || []);
+          const imgs = data.problemImages || [];
+          setGroupExProblemImages(imgs);
+          setGroupExProblemSequence(imagesToSequence(imgs));
           setGroupExVisualOptions(data.options || []);
           const matchedOpt = (data.options || []).find((o) => String(o.id) === String(data.correctAnswer));
           if (matchedOpt) {
@@ -1583,10 +1659,18 @@ export default function QuestionTypesManager({
             setGroupExAnswer(data.correctAnswer);
           }
           if (data.questionText) {
-            setGroupExPrompt(data.questionText);
+            const parts = data.questionText.split(/\s+\/\s+|\n+/).map((s) => s.trim()).filter(Boolean);
+            const enParts = parts.filter((p) => !/[\u0600-\u06FF]/.test(p));
+            const urParts = parts.filter((p) => /[\u0600-\u06FF]/.test(p));
+            setGroupExPrompt(enParts.join(" ") || data.questionText);
+            if (urParts.length > 0) setGroupExPromptUr(urParts.join(" "));
           }
           if (data.explanation) {
-            setGroupExExplanation(data.explanation);
+            const parts = data.explanation.split(/\s+\/\s+|\n+/).map((s) => s.trim()).filter(Boolean);
+            const enParts = parts.filter((p) => !/[\u0600-\u06FF]/.test(p));
+            const urParts = parts.filter((p) => /[\u0600-\u06FF]/.test(p));
+            setGroupExExplanation(enParts.join(" ") || data.explanation);
+            if (urParts.length > 0) setGroupExExplanationUr(urParts.join(" "));
           }
           setIsExampleSlicerOpen(false);
         }}

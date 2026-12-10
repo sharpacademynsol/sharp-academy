@@ -104,6 +104,7 @@ import {
 import BulkImportModal from "./BulkImportModal";
 import FormulaSliderDrawer from "./FormulaSliderDrawer";
 import NonVerbalSlicerModal from "./NonVerbalSlicerModal";
+import ProblemSequenceEditor, { ProblemSequenceItem, imagesToSequence, applyGroupSequencePattern } from "./ProblemSequenceEditor";
 import SubtypeManagerModal from "./SubtypeManagerModal";
 import QuestionTypesManager, { QuestionTypeNode } from "../question-types/QuestionTypesManager";
 import { QuestionLiveExamPreviewModal } from "./QuestionLiveExamPreviewModal";
@@ -235,12 +236,16 @@ export default function QuestionBankManager({
   courses,
   subjects = [],
   stats,
-  initialQuestions
+  initialQuestions,
+  initialSubtypes = [],
+  initialDirectionGroups = [],
 }: {
   courses: Course[];
   subjects?: SubjectItem[];
   stats: Stats;
   initialQuestions: QuestionBankItem[];
+  initialSubtypes?: QuestionSubtype[];
+  initialDirectionGroups?: QuestionDirectionGroup[];
 }) {
   const [questions, setQuestions] = useState<QuestionBankItem[]>(initialQuestions);
   const [bankMode, setBankMode] = useState<"academic" | "intelligence">("intelligence");
@@ -274,6 +279,7 @@ export default function QuestionBankManager({
 
   // Modal State for Add / Edit
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [showLiveStatementPreview, setShowLiveStatementPreview] = useState(false);
   const [isBulkImportOpen, setIsBulkImportOpen] = useState(false);
   const [isSlicerModalOpen, setIsSlicerModalOpen] = useState(false);
   const [isSubtypeManagerOpen, setIsSubtypeManagerOpen] = useState(false);
@@ -315,8 +321,8 @@ export default function QuestionBankManager({
     loadDynamicSubtypes();
     loadDirectionGroups();
   };
-  const [dynamicSubtypes, setDynamicSubtypes] = useState<QuestionSubtype[]>([]);
-  const [directionGroups, setDirectionGroups] = useState<QuestionDirectionGroup[]>([]);
+  const [dynamicSubtypes, setDynamicSubtypes] = useState<QuestionSubtype[]>(initialSubtypes);
+  const [directionGroups, setDirectionGroups] = useState<QuestionDirectionGroup[]>(initialDirectionGroups);
   const [editingQuestion, setEditingQuestion] = useState<QuestionBankItem | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -349,11 +355,35 @@ export default function QuestionBankManager({
     loadDirectionGroups();
   }, []);
 
+  const extractGroupPrompts = (groupCode: string): { en: string; ur: string } | null => {
+    if (!groupCode) return null;
+    const grp = directionGroups.find((g) => g.code === groupCode);
+    if (!grp) return null;
+    let ex: any = null;
+    try {
+      if (grp.example_json) ex = JSON.parse(grp.example_json);
+    } catch {}
+    const rawPrompt = String(ex?.prompt || "").trim();
+    let en = rawPrompt;
+    let ur = String(ex?.prompt_ur || "").trim();
+    if (rawPrompt && !ur && /\s+\/\s+/.test(rawPrompt) && /[\u0600-\u06FF]/.test(rawPrompt)) {
+      const parts = rawPrompt.split(/\s+\/\s+/).map((s) => s.trim()).filter(Boolean);
+      const enParts = parts.filter((p) => !/[\u0600-\u06FF]/.test(p));
+      const urParts = parts.filter((p) => /[\u0600-\u06FF]/.test(p));
+      en = enParts.join(" ");
+      ur = urParts.join(" ");
+    }
+    if (!en && grp.directions_en) en = grp.directions_en;
+    if (!ur && grp.directions_ur) ur = grp.directions_ur;
+    return { en, ur };
+  };
+
   // Apply sliced question directly into manual drawer
   const handleApplySlicedQuestion = (data: {
     subType: string;
     matrixGrid?: "2x2" | "3x3";
     problemImages: string[];
+    targetSlot?: number;
     options: Array<{ id: string; label: string; image_url: string; text?: string }>;
     correctAnswer: string;
     questionText: string;
@@ -364,9 +394,11 @@ export default function QuestionBankManager({
     setFormData((prev) => ({
       ...prev,
       question_type: "non_verbal",
-      nv_sub_type: data.subType,
+      nv_sub_type: isModalOpen && prev.nv_sub_type ? prev.nv_sub_type : data.subType,
       nv_matrix_grid: data.matrixGrid || "2x2",
       nv_problem_images: data.problemImages,
+      nv_problem_sequence: imagesToSequence(data.problemImages),
+      nv_target_slot: typeof data.targetSlot === "number" ? data.targetSlot : data.problemImages.length,
       nv_options: data.options.map((o) => ({
         id: o.id,
         label: o.label,
@@ -374,7 +406,7 @@ export default function QuestionBankManager({
         text: o.text || `Option ${o.label}`
       })),
       nv_correct: data.correctAnswer,
-      question_text: data.questionText || prev.question_text,
+      question_text: (isModalOpen && prev.question_text) ? prev.question_text : (data.questionText || prev.question_text),
       explanation: data.explanation || prev.explanation,
       topic: data.topic || prev.topic,
       difficulty: data.difficulty || prev.difficulty
@@ -571,6 +603,8 @@ export default function QuestionBankManager({
     nv_sub_type: "series" as string,
     nv_group_code: "" as string,
     nv_matrix_grid: "2x2" as "2x2" | "3x3",
+    nv_target_slot: undefined as number | undefined,
+    nv_problem_sequence: [] as ProblemSequenceItem[],
     nv_problem_images: [
       getShapeSvg("quad_tr"),
       getShapeSvg("quad_br"),
@@ -1018,13 +1052,15 @@ export default function QuestionBankManager({
       { id: "4", label: "D", image_url: getShapeSvg("half_top"), text: "Top-Half Shaded" }
     ];
     let nvCorrect = "1";
+    let defaultStatementUr = "";
 
     if (initialType === "non_verbal") {
       if (initialSubType && initialSubType !== "all") {
         nvSubType = initialSubType as any;
       }
       if (nvSubType === "analogy") {
-        defaultStatement = "Figure A is related to Figure B in a certain way. By following the same relationship, select the correct figure from options (A-D) that replaces the question mark (?) for Figure C: / شکل A کا شکل B سے ایک خاص تعلق ہے۔ اسی اصول پر شکل C کیلئے متبادل شکل تلاش کریں:";
+        defaultStatement = "Figure A is related to Figure B in a certain way. By following the same relationship, select the correct figure from options (A-D) that replaces the question mark (?) for Figure C:";
+        defaultStatementUr = "شکل A کا شکل B سے ایک خاص تعلق ہے۔ اسی اصول پر شکل C کیلئے متبادل شکل تلاش کریں:";
         defaultTopic = "Non-Verbal Intelligence - Analogies";
         nvProblemImages = [getShapeSvg("sq_white"), getShapeSvg("sq_black"), getShapeSvg("cir_white"), getShapeSvg("placeholder_qmark")];
         nvOptions = [
@@ -1035,7 +1071,8 @@ export default function QuestionBankManager({
         ];
         nvCorrect = "1";
       } else if (nvSubType === "matrix") {
-        defaultStatement = "Complete the 2×2 matrix puzzle by discovering the transformation rules across rows and columns. Select the missing figure: / میٹرکس کی نامکمل جگہ پر آنے والی درست شکل کا انتخاب کریں:";
+        defaultStatement = "Complete the 2×2 matrix puzzle by discovering the transformation rules across rows and columns. Select the missing figure:";
+        defaultStatementUr = "میٹرکس کی نامکمل جگہ پر آنے والی درست شکل کا انتخاب کریں:";
         defaultTopic = "Non-Verbal Intelligence - Matrix Completion";
         nvMatrixGrid = "2x2";
         nvProblemImages = [getShapeSvg("cir_white"), getShapeSvg("cir_black"), getShapeSvg("sq_white"), getShapeSvg("placeholder_qmark")];
@@ -1047,7 +1084,8 @@ export default function QuestionBankManager({
         ];
         nvCorrect = "1";
       } else if (nvSubType === "odd_one_out") {
-        defaultStatement = "Four of the five figures share a common geometric property. Select the ONE figure that is the Odd One Out: / ان پانچ اشکال میں سے چار میں یکسانیت ہے۔ مختلف شکل منتخب کریں:";
+        defaultStatement = "Four of the five figures share a common geometric property. Select the ONE figure that is the Odd One Out:";
+        defaultStatementUr = "ان پانچ اشکال میں سے چار میں یکسانیت ہے۔ مختلف شکل منتخب کریں:";
         defaultTopic = "Non-Verbal Intelligence - Odd One Out";
         nvProblemImages = [];
         nvOptions = [
@@ -1058,6 +1096,14 @@ export default function QuestionBankManager({
           { id: "5", label: "E", image_url: getShapeSvg("poly_shaded"), text: "Figure E (Shaded Polygon - Odd)" },
         ];
         nvCorrect = "5";
+      }
+    }
+
+    if (selectedGroupCode && selectedGroupCode !== "all") {
+      const grpPrompts = extractGroupPrompts(selectedGroupCode);
+      if (grpPrompts) {
+        if (grpPrompts.en) defaultStatement = grpPrompts.en;
+        if (grpPrompts.ur) defaultStatementUr = grpPrompts.ur;
       }
     }
 
@@ -1078,7 +1124,7 @@ export default function QuestionBankManager({
       question_type: initialType,
       marks: 10,
       question_text: defaultStatement,
-      question_text_ur: "",
+      question_text_ur: defaultStatementUr,
       explanation: "",
       explanation_ur: "",
       tags: `${initialType}, general`,
@@ -1118,6 +1164,8 @@ export default function QuestionBankManager({
       nv_sub_type: nvSubType,
       nv_group_code: selectedGroupCode && selectedGroupCode !== "all" ? selectedGroupCode : "",
       nv_matrix_grid: nvMatrixGrid,
+      nv_target_slot: undefined as number | undefined,
+      nv_problem_sequence: [] as ProblemSequenceItem[],
       nv_problem_images: nvProblemImages,
       nv_options: nvOptions,
       nv_correct: nvCorrect,
@@ -1273,6 +1321,11 @@ export default function QuestionBankManager({
       nv_sub_type: nvSubType,
       nv_group_code: parsedOpts?.group_code || "",
       nv_matrix_grid: nvMatrixGrid,
+      nv_target_slot: typeof parsedOpts?.target_slot === "number" ? parsedOpts.target_slot : undefined,
+      nv_problem_sequence:
+        Array.isArray(parsedOpts?.problem_sequence) && parsedOpts.problem_sequence.length > 0
+          ? parsedOpts.problem_sequence
+          : imagesToSequence(nvProblemImages),
       nv_problem_images: nvProblemImages,
       nv_options: nvOptions,
       nv_correct: nvCorrect,
@@ -1316,12 +1369,14 @@ export default function QuestionBankManager({
       let options = [...prev.nv_options];
       let correct = prev.nv_correct;
       let questionText = prev.question_text;
+      let questionTextUr = prev.question_text_ur;
       const matrixGrid = prev.nv_matrix_grid || "2x2";
 
       if (newSubType === "odd_one_out" || newSubType === "classification") {
         problemImages = [];
-        if (!questionText || questionText.includes("pattern sequence") || questionText.includes("Figure A is to") || questionText.includes("rules across rows")) {
-          questionText = "Four of the five figures share a common geometric property. Select the ONE figure that is the Odd One Out: / ان پانچ اشکال میں سے چار میں یکسانیت ہے۔ مختلف شکل منتخب کریں:";
+        if (!questionText || questionText.includes("pattern sequence") || questionText.includes("Figure A is") || questionText.includes("rules across rows")) {
+          questionText = "Four of the five figures share a common geometric property. Select the ONE figure that is the Odd One Out:";
+          questionTextUr = "ان پانچ اشکال میں سے چار میں یکسانیت ہے۔ مختلف شکل منتخب کریں:";
         }
         if (options.length < 5) {
           while (options.length < 5) {
@@ -1346,7 +1401,8 @@ export default function QuestionBankManager({
           ];
         }
         if (!questionText || questionText.includes("Odd One Out") || questionText.includes("pattern sequence") || questionText.includes("rules across rows")) {
-          questionText = "Figure A is to Figure B as Figure C is to (?): / شکل A کا تعلق B سے ہے وہی تعلق C کا کس شکل سے ہوگا؟";
+          questionText = "Figure A is to Figure B as Figure C is to (?):";
+          questionTextUr = "شکل A کا تعلق B سے ہے وہی تعلق C کا کس شکل سے ہوگا؟";
         }
         if (options.length > 4) {
           options = options.slice(0, 4);
@@ -1368,8 +1424,9 @@ export default function QuestionBankManager({
             ];
           }
         }
-        if (!questionText || questionText.includes("Odd One Out") || questionText.includes("Figure A is to") || questionText.includes("pattern sequence")) {
-          questionText = "Examine the rules across rows and columns to find the missing matrix cell (?): / میٹرکس کا ربط دیکھ کر نامعلوم شکل کا انتخاب کریں:";
+        if (!questionText || questionText.includes("Odd One Out") || questionText.includes("Figure A is") || questionText.includes("pattern sequence")) {
+          questionText = "Examine the rules across rows and columns to find the missing matrix cell (?):";
+          questionTextUr = "میٹرکس کا ربط دیکھ کر نامعلوم شکل کا انتخاب کریں:";
         }
         if (options.length > 4) {
           options = options.slice(0, 4);
@@ -1382,24 +1439,28 @@ export default function QuestionBankManager({
             getShapeSvg("quad_bl")
           ];
         }
-        if (!questionText || questionText.includes("Odd One Out") || questionText.includes("Figure A is to") || questionText.includes("rules across rows")) {
-          questionText = "Look at the pattern sequence below. Which figure should logically replace the question mark (?) in the series? / پیٹرن کے تسلسل کو دیکھ کر درست شکل کا انتخاب کریں:";
+        if (!questionText || questionText.includes("Odd One Out") || questionText.includes("Figure A is") || questionText.includes("rules across rows")) {
+          questionText = "Look at the pattern sequence below. Which figure should logically replace the question mark (?) in the series?";
+          questionTextUr = "پیٹرن کے تسلسل کو دیکھ کر درست شکل کا انتخاب کریں:";
         }
         if (options.length > 4) {
           options = options.slice(0, 4);
         }
       } else {
         const meta = getSubtypeMeta(newSubType, "non_verbal");
-        questionText = `${meta.title}: Examine the problem figure and identify the correct matching choice / ${meta.title_ur}: سوالیہ شکل دیکھ کر درست جواب کا انتخاب کریں:`;
+        questionText = `${meta.title}: Examine the problem figure and identify the correct matching choice`;
+        questionTextUr = `${meta.title_ur}: سوالیہ شکل دیکھ کر درست جواب کا انتخاب کریں:`;
       }
 
       return {
         ...prev,
         nv_sub_type: newSubType,
+        nv_group_code: "",
         nv_problem_images: problemImages,
         nv_options: options,
         nv_correct: correct,
-        question_text: questionText
+        question_text: questionText,
+        question_text_ur: questionTextUr
       };
     });
   };
@@ -1673,10 +1734,16 @@ export default function QuestionBankManager({
         });
         correctAnswer = formData.long_model_answer;
       } else if (qType === "non_verbal") {
+        const seqImages = formData.nv_problem_sequence
+          .filter((i): i is Extract<ProblemSequenceItem, { kind: "image" }> => i.kind === "image")
+          .map((i) => i.image_url);
+        const effectiveProblemImages = seqImages.length > 0 ? seqImages : formData.nv_problem_images;
         optionsJson = JSON.stringify({
           sub_type: formData.nv_sub_type,
           ...(formData.nv_group_code ? { group_code: formData.nv_group_code } : {}),
-          problem_images: formData.nv_problem_images,
+          problem_images: effectiveProblemImages,
+          ...(formData.nv_problem_sequence.length > 0 ? { problem_sequence: formData.nv_problem_sequence } : {}),
+          ...(typeof formData.nv_target_slot === "number" ? { target_slot: formData.nv_target_slot } : {}),
           target_placeholder: "?",
           options: formData.nv_options,
           ...(formData.nv_sub_type === "matrix" ? { matrix_grid: formData.nv_matrix_grid || "2x2" } : {})
@@ -1898,9 +1965,23 @@ export default function QuestionBankManager({
       const subType = String(optData.sub_type || "series").toLowerCase();
       const isAnalogy = subType === "analogy" || subType.includes("analogy");
       const isMatrix = subType === "matrix" || subType.includes("matrix");
-      const isSequenceOrGeneral = !isAnalogy && !isMatrix && (problemImages.length > 0 || Boolean(q.image_url));
 
-      const hasProblemSection = isSequenceOrGeneral || subType === "analogy" || subType === "matrix";
+      // Adopt custom sequence pattern from question's own problem_sequence OR its assigned Direction Group's Worked Example
+      let effectiveProblemSequence: ProblemSequenceItem[] | null = null;
+      if (Array.isArray(optData.problem_sequence) && optData.problem_sequence.some((i: any) => i.kind === "symbol")) {
+        effectiveProblemSequence = optData.problem_sequence;
+      } else if (optData.group_code && problemImages.length > 0) {
+        const grp = directionGroups.find((g) => g.code === optData.group_code);
+        if (grp?.example_json) {
+          try {
+            const grpEx = JSON.parse(grp.example_json);
+            effectiveProblemSequence = applyGroupSequencePattern(grpEx?.problem_sequence, problemImages);
+          } catch {}
+        }
+      }
+
+      const isSequenceOrGeneral = !effectiveProblemSequence && !isAnalogy && !isMatrix && (problemImages.length > 0 || Boolean(q.image_url));
+      const hasProblemSection = Boolean(effectiveProblemSequence) || isSequenceOrGeneral || subType === "analogy" || subType === "matrix";
 
       return (
         <div className="mt-3 bg-slate-50/80 p-3.5 rounded-2xl border border-slate-200/90">
@@ -1908,6 +1989,33 @@ export default function QuestionBankManager({
             {/* LEFT COLUMN: PROBLEM SEQUENCE / STIMULUS / ANALOGY / MATRIX */}
             {hasProblemSection && (
               <div className={options.length > 0 ? "xl:col-span-6 min-w-0" : ""}>
+                {effectiveProblemSequence && (
+                  <div>
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
+                      Problem Figures Pattern:
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2 py-1">
+                      {effectiveProblemSequence.map((item: any, sIdx: number) =>
+                        item.kind === "image" ? (
+                          <div key={item.id || sIdx} className="w-14 h-14 bg-white rounded-xl border border-slate-200 flex items-center justify-center p-1.5 shadow-2xs shrink-0">
+                            <img src={item.image_url} alt={item.label || `Fig ${sIdx + 1}`} className="max-h-full max-w-full object-contain" />
+                          </div>
+                        ) : (
+                          <span
+                            key={item.id || sIdx}
+                            className={`px-2 py-1 rounded-xl font-black shrink-0 ${
+                              item.text === "?"
+                                ? "w-14 h-14 bg-amber-50 border-2 border-dashed border-amber-400 text-amber-600 text-xl flex items-center justify-center"
+                                : "text-xl text-slate-700"
+                            }`}
+                          >
+                            {item.text}
+                          </span>
+                        )
+                      )}
+                    </div>
+                  </div>
+                )}
           {/* PROBLEM SEQUENCE / STIMULUS STRIP */}
           {isSequenceOrGeneral && (() => {
             const isSequence =
@@ -1930,7 +2038,29 @@ export default function QuestionBankManager({
                     : `Problem / Stimulus Figures (${problemImages.length}):`}
                 </span>
 
-                {problemImages.length > 0 ? (
+                {Array.isArray(optData.problem_sequence) &&
+                optData.problem_sequence.some((i: any) => i.kind === "symbol") ? (
+                  <div className="flex flex-wrap items-center gap-2 py-1">
+                    {optData.problem_sequence.map((item: any, sIdx: number) =>
+                      item.kind === "image" ? (
+                        <div key={item.id || sIdx} className="w-14 h-14 bg-white rounded-xl border border-slate-200 flex items-center justify-center p-1.5 shadow-2xs shrink-0">
+                          <img src={item.image_url} alt={item.label || `Fig ${sIdx + 1}`} className="max-w-full max-h-full object-contain" />
+                        </div>
+                      ) : (
+                        <span
+                          key={item.id || sIdx}
+                          className={`px-2 py-1 rounded-xl font-black shrink-0 ${
+                            item.text === "?"
+                              ? "w-14 h-14 bg-amber-50 border-2 border-dashed border-amber-400 text-amber-600 text-xl flex items-center justify-center"
+                              : "text-xl text-slate-700"
+                          }`}
+                        >
+                          {item.text}
+                        </span>
+                      )
+                    )}
+                  </div>
+                ) : problemImages.length > 0 ? (
                   <div className="flex items-center gap-2 overflow-x-auto py-1">
                     {isSequence ? (
                       Array.from({ length: problemImages.length + 1 }).map((_, sIdx) => {
@@ -2002,7 +2132,7 @@ export default function QuestionBankManager({
           })()}
 
           {/* ANALOGY SUB-TYPE */}
-          {subType === "analogy" && (
+          {!effectiveProblemSequence && subType === "analogy" && (
             <div>
               <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
                 Figure Analogy: (Fig A : Fig B :: Fig C : ?)
@@ -2037,7 +2167,7 @@ export default function QuestionBankManager({
           )}
 
           {/* MATRIX SUB-TYPE */}
-          {subType === "matrix" && (
+          {!effectiveProblemSequence && subType === "matrix" && (
             <div>
               <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1.5">
                 Matrix Pattern Canvas ({optData.matrix_grid || "2x2"}):
@@ -3373,44 +3503,31 @@ export default function QuestionBankManager({
 
             {/* Modal Form */}
             <form onSubmit={handleSaveModal} className="p-6 space-y-5 overflow-y-auto flex-1">
-              {/* Type Switcher Tab Strip at Top of Modal */}
-              <div className="space-y-2 bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200/80">
-                <label className="text-xs font-bold text-slate-600 uppercase tracking-wider block">
-                  Select Question Format &amp; Type:
-                </label>
-                <div className="flex flex-wrap items-center gap-2">
-                  {Object.entries(TYPE_CONFIG).map(([typeKey, cfg]) => {
-                    const Icon = cfg.icon;
-                    const isActive = formData.question_type === typeKey;
-                    return (
-                      <button
-                        key={typeKey}
-                        type="button"
-                        onClick={() => setFormData(prev => ({ ...prev, question_type: typeKey }))}
-                        className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                          isActive
-                            ? "bg-blue-600 text-white shadow-xs"
-                            : "bg-white text-slate-700 hover:bg-slate-100 border border-slate-200"
-                        }`}
-                      >
-                        <Icon className="w-4 h-4" />
-                        <span>{cfg.label}</span>
-                      </button>
-                    );
-                  })}
+              {/* Single-Line Top Bar: Question Type Dropdown + Bank/Subject/Chapter + Difficulty & Marks */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200/80">
+                <div className="lg:col-span-4 space-y-1.5">
+                  <label className="text-xs font-bold text-slate-600 uppercase">Question Format &amp; Type</label>
+                  <select
+                    value={formData.question_type}
+                    onChange={(e) => setFormData(prev => ({ ...prev, question_type: e.target.value }))}
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+                  >
+                    {Object.entries(TYPE_CONFIG).map(([typeKey, cfg]) => (
+                      <option key={typeKey} value={typeKey}>
+                        {cfg.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-              </div>
 
-              {/* Subject/Chapter (Academic) vs Isolated Bank (Intelligence), Difficulty & Marks */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                 {(formData.question_type === "verbal_reasoning" || formData.question_type === "non_verbal") ? (
-                  <div className="md:col-span-2 p-3.5 bg-teal-50/70 border border-teal-200 rounded-xl flex items-center gap-2.5 text-sm text-teal-900 font-semibold">
-                    <BrainCircuit className="w-5 h-5 text-teal-600 shrink-0" />
-                    <span>Isolated Intelligence Bank (Not tied to any specific Course — uses Subtype Syllabus below)</span>
+                  <div className="lg:col-span-4 px-3.5 py-2.5 bg-teal-50/80 border border-teal-200 rounded-xl flex items-center gap-2 text-xs font-bold text-teal-900">
+                    <BrainCircuit className="w-4 h-4 text-teal-600 shrink-0" />
+                    <span className="truncate">Isolated Intelligence Bank (Uses Subtype Syllabus)</span>
                   </div>
                 ) : (
                   <>
-                    <div className="space-y-1.5">
+                    <div className="lg:col-span-2 space-y-1.5">
                       <label className="text-xs font-bold text-slate-600 uppercase">Subject</label>
                       <select
                         value={formData.subject_id}
@@ -3423,7 +3540,7 @@ export default function QuestionBankManager({
                             chapter_id: matched?.chapters?.[0]?.id ? String(matched.chapters[0].id) : ""
                           });
                         }}
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                        className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       >
                         <option value="">Select Subject</option>
                         {subjects.map(s => (
@@ -3432,12 +3549,12 @@ export default function QuestionBankManager({
                       </select>
                     </div>
 
-                    <div className="space-y-1.5">
+                    <div className="lg:col-span-2 space-y-1.5">
                       <label className="text-xs font-bold text-slate-600 uppercase">Unit / Chapter</label>
                       <select
                         value={formData.chapter_id}
                         onChange={(e) => setFormData({ ...formData, chapter_id: e.target.value })}
-                        className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                        className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       >
                         <option value="">Select Unit / Chapter</option>
                         {(subjects.find(s => String(s.id) === String(formData.subject_id))?.chapters || []).map(ch => (
@@ -3448,13 +3565,13 @@ export default function QuestionBankManager({
                   </>
                 )}
 
-                <div className="space-y-1.5">
+                <div className="lg:col-span-4 space-y-1.5">
                   <label className="text-xs font-bold text-slate-600 uppercase">Difficulty &amp; Marks</label>
                   <div className="flex items-center gap-2">
                     <select
                       value={formData.difficulty}
                       onChange={(e) => setFormData({ ...formData, difficulty: e.target.value as any })}
-                      className="flex-1 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      className="flex-1 px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                     >
                       <option value="easy">Easy</option>
                       <option value="medium">Medium</option>
@@ -3464,7 +3581,7 @@ export default function QuestionBankManager({
                       type="number"
                       value={formData.marks}
                       onChange={(e) => setFormData({ ...formData, marks: Number(e.target.value) })}
-                      className="w-20 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-center focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                      className="w-20 px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       title="Marks"
                     />
                   </div>
@@ -3478,18 +3595,33 @@ export default function QuestionBankManager({
                     <label className="text-xs font-bold text-slate-600 uppercase">
                       Question Statement (English • KaTeX Supported)
                     </label>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveFormulaTarget("question_text");
-                        setIsFormulaDrawerOpen(true);
-                      }}
-                      className="text-xs font-bold text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-lg flex items-center gap-1.5 transition shadow-2xs active:scale-95 cursor-pointer whitespace-nowrap shrink-0"
-                      title="Open Formula Slider for Question Statement"
-                    >
-                      <Calculator className="w-3.5 h-3.5 text-blue-600" />
-                      <span>Formula Slider</span>
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setShowLiveStatementPreview(prev => !prev)}
+                        className={`text-xs font-bold px-2.5 py-1 rounded-lg border flex items-center gap-1.5 transition shadow-2xs cursor-pointer whitespace-nowrap ${
+                          showLiveStatementPreview
+                            ? "bg-indigo-600 text-white border-indigo-600"
+                            : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200"
+                        }`}
+                        title="Toggle Live Bilingual & LaTeX Preview"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>{showLiveStatementPreview ? "Hide Preview" : "Show Live Preview"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveFormulaTarget("question_text");
+                          setIsFormulaDrawerOpen(true);
+                        }}
+                        className="text-xs font-bold text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 rounded-lg flex items-center gap-1.5 transition shadow-2xs active:scale-95 cursor-pointer whitespace-nowrap"
+                        title="Open Formula Slider for Question Statement"
+                      >
+                        <Calculator className="w-3.5 h-3.5 text-blue-600" />
+                        <span>Formula Slider</span>
+                      </button>
+                    </div>
                   </div>
                   <textarea
                     rows={4}
@@ -3523,8 +3655,8 @@ export default function QuestionBankManager({
                 </div>
               </div>
 
-              {/* KaTeX & Bilingual Live Preview */}
-              {(formData.question_text || formData.question_text_ur) && (
+              {/* KaTeX & Bilingual Live Preview (Toggled via Show Live Preview button) */}
+              {showLiveStatementPreview && (formData.question_text || formData.question_text_ur) && (
                 <div className="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/80 space-y-2">
                   <span className="text-xs font-bold text-slate-500 uppercase tracking-wider block">Live Bilingual &amp; LaTeX Preview:</span>
                   <div className={formData.question_text_ur ? "grid grid-cols-1 lg:grid-cols-2 gap-4 items-start" : ""}>
@@ -4078,25 +4210,6 @@ export default function QuestionBankManager({
                     </div>
                   </div>
 
-                  {/* Quick Subtype Pills */}
-                  <div className="flex flex-wrap items-center gap-1.5 py-0.5">
-                    {activeNonVerbalSubtypes.slice(0, 8).map((st) => (
-                      <button
-                        key={st.code}
-                        type="button"
-                        onClick={() => switchNonVerbalSubType(st.code)}
-                        className={`px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                          formData.nv_sub_type === st.code
-                            ? "bg-orange-600 text-white shadow-2xs"
-                            : "bg-white text-slate-700 border border-orange-200 hover:bg-orange-50"
-                        }`}
-                      >
-                        {renderSubtypeIcon(st.icon, "w-3.5 h-3.5")}
-                        <span>{st.title}</span>
-                      </button>
-                    ))}
-                  </div>
-
                   {/* Non-Verbal Direction Group / Question Class Selector */}
                   {(() => {
                     const normalizedNvSub =
@@ -4119,7 +4232,28 @@ export default function QuestionBankManager({
                           <div className="flex items-center gap-2">
                             <select
                               value={formData.nv_group_code}
-                              onChange={(e) => setFormData((prev) => ({ ...prev, nv_group_code: e.target.value }))}
+                              onChange={(e) => {
+                                const code = e.target.value;
+                                const grpPrompts = extractGroupPrompts(code);
+                                const grp = directionGroups.find((g) => g.code === code);
+                                let grpSeqTemplate: ProblemSequenceItem[] | null = null;
+                                if (grp?.example_json) {
+                                  try {
+                                    const ex = JSON.parse(grp.example_json);
+                                    grpSeqTemplate = ex?.problem_sequence || null;
+                                  } catch {}
+                                }
+                                setFormData((prev) => {
+                                  const mappedSeq = applyGroupSequencePattern(grpSeqTemplate, prev.nv_problem_images);
+                                  return {
+                                    ...prev,
+                                    nv_group_code: code,
+                                    ...(grpPrompts?.en ? { question_text: grpPrompts.en } : {}),
+                                    ...(grpPrompts?.ur ? { question_text_ur: grpPrompts.ur } : {}),
+                                    ...(mappedSeq ? { nv_problem_sequence: mappedSeq } : {}),
+                                  };
+                                });
+                              }}
                               className="px-3.5 py-2 bg-white border border-indigo-300 rounded-xl text-xs sm:text-sm font-bold text-indigo-950 cursor-pointer"
                             >
                               <option value="">-- No Specific Direction Group --</option>
@@ -4261,19 +4395,34 @@ export default function QuestionBankManager({
                             </p>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setFormData(prev => ({
-                              ...prev,
-                              nv_problem_images: [...prev.nv_problem_images, getShapeSvg("poly_square_hollow")]
-                            }));
-                          }}
-                          className="text-[10px] font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 px-2.5 py-1 rounded-lg border border-orange-200 flex items-center gap-1 transition"
-                        >
-                          <Plus className="w-3 h-3" />
-                          <span>Add Figure</span>
-                        </button>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <select
+                            value={typeof formData.nv_target_slot === "number" ? formData.nv_target_slot : formData.nv_problem_images.length}
+                            onChange={(e) => setFormData((prev) => ({ ...prev, nv_target_slot: Number(e.target.value) }))}
+                            className="text-xs font-bold text-amber-900 bg-amber-50 border border-amber-300 px-2.5 py-1 rounded-lg cursor-pointer"
+                            title="Target (?) Sequence Slot"
+                          >
+                            <option value={formData.nv_problem_images.length}>Target (?) at End (Slot {formData.nv_problem_images.length + 1})</option>
+                            {formData.nv_problem_images.map((_, pIdx) => (
+                              <option key={pIdx} value={pIdx}>
+                                Target (?) at Slot {pIdx + 1} {pIdx === 0 ? "(At Start)" : `(After Fig ${pIdx})`}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFormData(prev => ({
+                                ...prev,
+                                nv_problem_images: [...prev.nv_problem_images, getShapeSvg("poly_square_hollow")]
+                              }));
+                            }}
+                            className="text-[10px] font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 px-2.5 py-1 rounded-lg border border-orange-200 flex items-center gap-1 transition"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>Add Figure</span>
+                          </button>
+                        </div>
                       </div>
 
                       {/* Horizontal Strip */}
@@ -4779,19 +4928,34 @@ export default function QuestionBankManager({
                                   </p>
                                 </div>
                               </div>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setFormData(prev => ({
-                                    ...prev,
-                                    nv_problem_images: [...prev.nv_problem_images, getShapeSvg("poly_square_hollow")]
-                                  }));
-                                }}
-                                className="text-[10px] font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 px-2.5 py-1 rounded-lg border border-orange-200 flex items-center gap-1 transition"
-                              >
-                                <Plus className="w-3 h-3" />
-                                <span>Add Problem Figure</span>
-                              </button>
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <select
+                                  value={typeof formData.nv_target_slot === "number" ? formData.nv_target_slot : formData.nv_problem_images.length}
+                                  onChange={(e) => setFormData((prev) => ({ ...prev, nv_target_slot: Number(e.target.value) }))}
+                                  className="text-xs font-bold text-amber-900 bg-amber-50 border border-amber-300 px-2.5 py-1 rounded-lg cursor-pointer"
+                                  title="Target (?) Sequence Slot"
+                                >
+                                  <option value={formData.nv_problem_images.length}>Target (?) at End (Slot {formData.nv_problem_images.length + 1})</option>
+                                  {formData.nv_problem_images.map((_, pIdx) => (
+                                    <option key={pIdx} value={pIdx}>
+                                      Target (?) at Slot {pIdx + 1} {pIdx === 0 ? "(At Start)" : `(After Fig ${pIdx})`}
+                                    </option>
+                                  ))}
+                                </select>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setFormData(prev => ({
+                                      ...prev,
+                                      nv_problem_images: [...prev.nv_problem_images, getShapeSvg("poly_square_hollow")]
+                                    }));
+                                  }}
+                                  className="text-[10px] font-bold text-orange-700 bg-orange-50 hover:bg-orange-100 px-2.5 py-1 rounded-lg border border-orange-200 flex items-center gap-1 transition"
+                                >
+                                  <Plus className="w-3 h-3" />
+                                  <span>Add Problem Figure</span>
+                                </button>
+                              </div>
                             </div>
 
                             {/* Problem Figures Horizontal Strip */}
@@ -4843,6 +5007,28 @@ export default function QuestionBankManager({
                       })()}
                     </div>
                   )}
+
+                  {/* ======================================================== */}
+                  {/* FLEXIBLE PROBLEM SEQUENCE & CONNECTORS (→, :, ::, ?)     */}
+                  {/* ======================================================== */}
+                  <ProblemSequenceEditor
+                    items={
+                      formData.nv_problem_sequence.length > 0
+                        ? formData.nv_problem_sequence
+                        : imagesToSequence(formData.nv_problem_images)
+                    }
+                    onAddShape={() => getShapeSvg("poly_square_hollow")}
+                    onChange={(next) => {
+                      const imgs = next
+                        .filter((i): i is Extract<ProblemSequenceItem, { kind: "image" }> => i.kind === "image")
+                        .map((i) => i.image_url);
+                      setFormData((prev) => ({
+                        ...prev,
+                        nv_problem_sequence: next,
+                        nv_problem_images: imgs.length > 0 ? imgs : prev.nv_problem_images,
+                      }));
+                    }}
+                  />
 
                   {/* ======================================================== */}
                   {/* CANDIDATE CHOICES: For Series, Analogy, and Matrix        */}
@@ -4957,25 +5143,6 @@ export default function QuestionBankManager({
                     </div>
                   </div>
 
-                  {/* Quick Subtype Pills for Verbal */}
-                  <div className="flex flex-wrap items-center gap-1.5 py-0.5">
-                    {activeVerbalSubtypes.slice(0, 8).map((st) => (
-                      <button
-                        key={st.code}
-                        type="button"
-                        onClick={() => switchVerbalSubType(st.code)}
-                        className={`px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                          formData.vr_sub_type === st.code
-                            ? "bg-teal-600 text-white shadow-2xs"
-                            : "bg-white text-slate-700 border border-teal-200 hover:bg-teal-50"
-                        }`}
-                      >
-                        {renderSubtypeIcon(st.icon, "w-3.5 h-3.5")}
-                        <span>{st.title}</span>
-                      </button>
-                    ))}
-                  </div>
-
                   {/* Direction Group / Question Class Selector */}
                   {(() => {
                     const matchingGroups = directionGroups.filter((g) => g.subtype_code === formData.vr_sub_type);
@@ -4990,7 +5157,16 @@ export default function QuestionBankManager({
                           <div className="flex items-center gap-2">
                             <select
                               value={formData.vr_group_code}
-                              onChange={(e) => setFormData((prev) => ({ ...prev, vr_group_code: e.target.value }))}
+                              onChange={(e) => {
+                                const code = e.target.value;
+                                const grpPrompts = extractGroupPrompts(code);
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  vr_group_code: code,
+                                  ...(grpPrompts?.en ? { question_text: grpPrompts.en } : {}),
+                                  ...(grpPrompts?.ur ? { question_text_ur: grpPrompts.ur } : {}),
+                                }));
+                              }}
                               className="px-3.5 py-2 bg-white border border-indigo-300 rounded-xl text-xs sm:text-sm font-bold text-indigo-950 cursor-pointer"
                             >
                               <option value="">-- No Specific Direction Group --</option>
@@ -6213,6 +6389,7 @@ export default function QuestionBankManager({
         onClose={() => setIsSlicerModalOpen(false)}
         courses={courses}
         initialCourseId={selectedCourse && selectedCourse !== "all" ? selectedCourse : undefined}
+        initialSubType={isModalOpen ? formData.nv_sub_type : (selectedSubType && selectedSubType !== "all" ? selectedSubType : undefined)}
         onImportSuccess={refreshQuestions}
         onApplyToManualEditor={handleApplySlicedQuestion}
       />
@@ -6280,6 +6457,7 @@ export default function QuestionBankManager({
         <QuestionLiveExamPreviewModal
           question={previewExamQuestion}
           courses={courses}
+          directionGroups={directionGroups}
           onClose={() => setPreviewExamQuestion(null)}
         />
       )}
