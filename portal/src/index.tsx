@@ -106,7 +106,7 @@ app.get('/cdn/*', async (c) => {
 // ============================================================================
 app.get('/', async (c) => {
   const db = c.env.DB;
-  
+
   let courses: any[] = [];
   let schedules: any[] = [];
   let cadetCourse: any = null;
@@ -116,7 +116,7 @@ app.get('/', async (c) => {
   let activitiesBadge = "Real Academy Life & Methodology";
   let activitiesTitle = "Activities of Learning & Training in Action";
   let activitiesDesc = "Education at Sharp Academy extends far beyond passive memorization. We integrate physical fitness drills, 1-to-1 computer lab practice, and interactive academic problem solving.";
-  
+
   try {
     const coursesRes = await db.prepare(`
       SELECT c.*, cat.name as category_name 
@@ -310,7 +310,7 @@ app.get('/', async (c) => {
     <Layout title="Sharp Academy — Admission & Entrance Test Preparation with Digital Skills">
       {/* HERO SECTION: EDUCATIONAL INSTITUTION INTERACTIVE SLIDER */}
       <section class="relative bg-slate-950 text-white overflow-hidden border-b border-slate-800" id="hero-slider-section">
-        
+
         {/* Slides Track Container */}
         <div class="relative w-full min-h-[580px] sm:min-h-[620px] lg:min-h-[660px] flex items-center" id="hero-slider-viewport">
           {heroSlides.map((slide, sIdx) => {
@@ -323,29 +323,27 @@ app.get('/', async (c) => {
             })();
 
             return (
-              <div 
-                class={`hero-slide absolute inset-0 w-full h-full transition-opacity duration-1000 ease-in-out flex items-center ${
-                  sIdx === 0 ? "opacity-100 z-10" : "opacity-0 z-0 pointer-events-none"
-                }`}
+              <div
+                class={`hero-slide absolute inset-0 w-full h-full transition-opacity duration-1000 ease-in-out flex items-center ${sIdx === 0 ? "opacity-100 z-10" : "opacity-0 z-0 pointer-events-none"
+                  }`}
                 data-slide-index={String(sIdx)}
               >
                 {/* Background Image with Ken-Burns Motion */}
                 <div class="absolute inset-0 overflow-hidden">
-                  <img 
-                    src={slide.image_url} 
-                    alt={slide.title} 
-                    class={`slide-bg-img w-full h-full object-cover object-center transition-transform duration-[7000ms] ease-out brightness-[0.40] ${
-                      sIdx === 0 ? "scale-105" : "scale-100"
-                    }`}
+                  <img
+                    src={slide.image_url}
+                    alt={slide.title}
+                    class={`slide-bg-img w-full h-full object-cover object-center transition-transform duration-[7000ms] ease-out brightness-[0.40] ${sIdx === 0 ? "scale-105" : "scale-100"
+                      }`}
                   />
                   <div class="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/85 to-transparent"></div>
                   <div class="absolute inset-0 bg-radial-at-c from-transparent via-slate-950/40 to-slate-950/90"></div>
                 </div>
 
                 {/* Slide Content */}
-                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 relative z-20 w-full">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 relative z-20 w-full flex items-center justify-between gap-10">
                   <div class="max-w-3xl space-y-6">
-                    
+
                     {slide.badge && (
                       <div class="inline-flex items-center gap-2 bg-blue-500/15 border border-blue-400/30 backdrop-blur-md px-3.5 py-1.5 rounded-full text-blue-300 text-xs font-semibold tracking-wide">
                         <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
@@ -382,8 +380,8 @@ app.get('/', async (c) => {
                     {(slide.primary_cta_text || slide.secondary_cta_text) && (
                       <div class="pt-2 flex flex-wrap items-center gap-4">
                         {slide.primary_cta_text && (
-                          <a 
-                            href={slide.primary_cta_url || "/courses"} 
+                          <a
+                            href={slide.primary_cta_url || "/courses"}
                             class="bg-blue-600 hover:bg-blue-500 text-white px-6 py-3.5 rounded-xl font-bold text-sm shadow-lg shadow-blue-600/30 transition-all duration-150 flex items-center gap-2 group"
                           >
                             <span>{slide.primary_cta_text}</span>
@@ -391,8 +389,8 @@ app.get('/', async (c) => {
                           </a>
                         )}
                         {slide.secondary_cta_text && (
-                          <a 
-                            href={slide.secondary_cta_url || "/admissions"} 
+                          <a
+                            href={slide.secondary_cta_url || "/admissions"}
                             class="bg-white/10 hover:bg-white/20 text-white border border-white/25 backdrop-blur-md px-6 py-3.5 rounded-xl font-semibold text-sm transition"
                           >
                             {slide.secondary_cta_text}
@@ -402,6 +400,15 @@ app.get('/', async (c) => {
                     )}
 
                   </div>
+
+                  {/* Academic & Technical Skills Emblem */}
+                  <div class="hidden lg:flex shrink-0 items-center justify-center p-7 xl:p-8 rounded-3xl bg-white/10 backdrop-blur-md border border-white/15 shadow-2xl mr-8 xl:mr-12">
+                    <img
+                      src="/images/academy-emblem.gif"
+                      alt="Sharp Academy Academic & Technical Emblem"
+                      class="w-52 h-52 xl:w-64 xl:h-64 object-contain drop-shadow-lg"
+                    />
+                  </div>
                 </div>
               </div>
             );
@@ -409,18 +416,18 @@ app.get('/', async (c) => {
         </div>
 
         {/* SLIDER NAVIGATION ARROWS (Left & Right) */}
-        <button 
-          type="button" 
-          id="hero-prev-btn" 
+        <button
+          type="button"
+          id="hero-prev-btn"
           aria-label="Previous slide"
           class="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 z-30 w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-slate-950/60 hover:bg-blue-600 border border-white/20 text-white backdrop-blur-md flex items-center justify-center transition-all duration-200 shadow-xl hover:scale-105 hover:border-white/40 focus:outline-none"
         >
           <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7" /></svg>
         </button>
 
-        <button 
-          type="button" 
-          id="hero-next-btn" 
+        <button
+          type="button"
+          id="hero-next-btn"
           aria-label="Next slide"
           class="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 z-30 w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-slate-950/60 hover:bg-blue-600 border border-white/20 text-white backdrop-blur-md flex items-center justify-center transition-all duration-200 shadow-xl hover:scale-105 hover:border-white/40 focus:outline-none"
         >
@@ -431,37 +438,34 @@ app.get('/', async (c) => {
         <div class="relative z-30 bg-slate-950/90 backdrop-blur-md border-t border-slate-800/80 px-4 py-3">
           <div class="max-w-7xl mx-auto">
             {/* Desktop / Tablet Tabs */}
-            <div 
-              class="hidden sm:grid gap-3 lg:gap-4" 
-              style={`grid-template-columns: repeat(${heroSlides.length}, minmax(0, 1fr));`} 
+            <div
+              class="hidden sm:grid gap-3 lg:gap-4"
+              style={`grid-template-columns: repeat(${heroSlides.length}, minmax(0, 1fr));`}
               id="hero-slider-tabs"
             >
               {heroSlides.map((slide, sIdx) => (
-                <button 
-                  type="button" 
-                  class={`hero-tab text-left p-3.5 rounded-xl transition-all duration-300 ${
-                    sIdx === 0 
-                      ? "bg-white/15 border-t-2 border-t-amber-400 border-x border-b border-white/20 opacity-100 shadow-xl shadow-black/40 ring-1 ring-white/20" 
+                <button
+                  type="button"
+                  class={`hero-tab text-left p-3.5 rounded-xl transition-all duration-300 ${sIdx === 0
+                      ? "bg-white/15 border-t-2 border-t-amber-400 border-x border-b border-white/20 opacity-100 shadow-xl shadow-black/40 ring-1 ring-white/20"
                       : "bg-slate-950/70 border border-white/10 opacity-35 hover:opacity-75"
-                  } group focus:outline-none cursor-pointer`}
+                    } group focus:outline-none cursor-pointer`}
                   data-tab-target={String(sIdx)}
                 >
                   <div class="w-full bg-slate-800/80 h-1 rounded-full overflow-hidden mb-2.5">
-                    <div 
-                      class={`hero-progress-bar h-full transition-all duration-100 ease-linear ${sIdx === 0 ? "bg-amber-400 w-full" : "bg-white/20 w-0"}`} 
+                    <div
+                      class={`hero-progress-bar h-full transition-all duration-100 ease-linear ${sIdx === 0 ? "bg-amber-400 w-full" : "bg-white/20 w-0"}`}
                       data-progress-target={String(sIdx)}
                     />
                   </div>
-                  <div class={`hero-tab-label text-[11px] uppercase tracking-wider flex items-center gap-1.5 transition-colors ${
-                    sIdx === 0 ? "font-bold text-amber-400" : "font-medium text-slate-400"
-                  }`}>
+                  <div class={`hero-tab-label text-[11px] uppercase tracking-wider flex items-center gap-1.5 transition-colors ${sIdx === 0 ? "font-bold text-amber-400" : "font-medium text-slate-400"
+                    }`}>
                     <span>{String(sIdx + 1).padStart(2, '0')}</span>
                     <span>•</span>
                     <span>{slide.tab_label}</span>
                   </div>
-                  <div class={`hero-tab-title text-xs truncate mt-0.5 transition-colors ${
-                    sIdx === 0 ? "font-bold text-white" : "font-medium text-slate-400"
-                  }`}>
+                  <div class={`hero-tab-title text-xs truncate mt-0.5 transition-colors ${sIdx === 0 ? "font-bold text-white" : "font-medium text-slate-400"
+                    }`}>
                     {slide.tab_title}
                   </div>
                 </button>
@@ -471,10 +475,10 @@ app.get('/', async (c) => {
             {/* Mobile Dots Indicator */}
             <div class="sm:hidden flex items-center justify-center gap-2 py-1" id="hero-mobile-dots">
               {heroSlides.map((_, sIdx) => (
-                <button 
-                  type="button" 
-                  class={`hero-dot rounded-full transition-all ${sIdx === 0 ? "w-6 h-2 bg-amber-400" : "w-2 h-2 bg-slate-700"}`} 
-                  data-dot-target={String(sIdx)} 
+                <button
+                  type="button"
+                  class={`hero-dot rounded-full transition-all ${sIdx === 0 ? "w-6 h-2 bg-amber-400" : "w-2 h-2 bg-slate-700"}`}
+                  data-dot-target={String(sIdx)}
                   aria-label={`Slide ${sIdx + 1}`}
                 />
               ))}
@@ -530,7 +534,8 @@ app.get('/', async (c) => {
       </section>
 
       {/* VANILLA JS HERO SLIDER ENGINE */}
-      <script dangerouslySetInnerHTML={{ __html: `
+      <script dangerouslySetInnerHTML={{
+        __html: `
         (function() {
           function initHeroSlider() {
             var sliderSection = document.getElementById('hero-slider-section');
@@ -775,9 +780,9 @@ app.get('/', async (c) => {
               <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden hover:shadow-xl hover:-translate-y-1 transition duration-300 flex flex-col justify-between group">
                 <div>
                   <div class="relative h-52 overflow-hidden bg-slate-900">
-                    <img 
-                      src={act.image_url || "/images/cadets-drill.jpg"} 
-                      alt={act.title} 
+                    <img
+                      src={act.image_url || "/images/cadets-drill.jpg"}
+                      alt={act.title}
                       class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
                     <div class={`absolute top-3 left-3 bg-slate-950/80 backdrop-blur-md text-xs font-bold px-2.5 py-1 rounded-lg border ${badgeClasses}`}>
@@ -832,14 +837,14 @@ app.get('/', async (c) => {
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            
+
             {/* Spotlight 1: Admission & Entrance Test Preparation */}
             <div class="bg-white rounded-3xl border-2 border-blue-200/80 shadow-md overflow-hidden hover:shadow-xl transition flex flex-col justify-between">
               <div>
                 <div class="relative h-64 overflow-hidden bg-slate-900">
-                  <img 
-                    src="/images/cadets-drill.jpg" 
-                    alt="Admission coaching classes and test prep" 
+                  <img
+                    src="/images/cadets-drill.jpg"
+                    alt="Admission coaching classes and test prep"
                     class="w-full h-full object-cover"
                   />
                   <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent"></div>
@@ -915,9 +920,9 @@ app.get('/', async (c) => {
             <div class="bg-white rounded-3xl border-2 border-cyan-200/80 shadow-md overflow-hidden hover:shadow-xl transition flex flex-col justify-between">
               <div>
                 <div class="relative h-64 overflow-hidden bg-slate-900">
-                  <img 
-                    src="/images/computer-literacy.jpg" 
-                    alt="Practical computer literacy laboratory" 
+                  <img
+                    src="/images/computer-literacy.jpg"
+                    alt="Practical computer literacy laboratory"
                     class="w-full h-full object-cover"
                   />
                   <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent"></div>
@@ -1019,7 +1024,7 @@ app.get('/', async (c) => {
       {/* SECTION 4: LIVE BATCH TIMETABLE MATRIX */}
       <section class="py-20 px-4 max-w-7xl mx-auto">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-          
+
           <div class="lg:col-span-5 space-y-4">
             <span class="text-blue-700 font-black text-xs uppercase tracking-widest bg-blue-100 px-3 py-1 rounded-full border border-blue-200">
               Weekly Schedule
@@ -1112,7 +1117,7 @@ app.get('/', async (c) => {
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            
+
             <div class="bg-slate-900/80 p-6 rounded-2xl border border-slate-800 hover:border-blue-500/50 transition">
               <div class="w-12 h-12 rounded-xl bg-blue-600/20 text-blue-400 flex items-center justify-center text-xl font-bold mb-4">
                 👨‍🏫
@@ -1189,7 +1194,7 @@ app.get('/', async (c) => {
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-          
+
           <div class="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm flex flex-col justify-between">
             <div>
               <div class="text-amber-400 text-sm mb-3">★★★★★</div>
@@ -1289,7 +1294,7 @@ app.get('/courses', async (c) => {
   return c.html(
     <Layout title="All Academic Programs, Admission Prep & Digital Skills | Sharp Academy">
       <div class="max-w-7xl mx-auto px-4 py-12">
-        
+
         {/* Header */}
         <div class="mb-10 text-center max-w-2xl mx-auto">
           <span class="text-blue-700 bg-blue-100 font-bold text-xs uppercase tracking-wider px-3 py-1 rounded-full border border-blue-200">
@@ -1325,13 +1330,13 @@ app.get('/courses', async (c) => {
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden hover:shadow-xl hover:-translate-y-1 transition duration-300 flex flex-col justify-between group">
               <div>
                 <div class="relative h-48 overflow-hidden bg-slate-900">
-                  <img 
-                    src={course.cover_image_url || '/images/campus-life.jpg'} 
+                  <img
+                    src={course.cover_image_url || '/images/campus-life.jpg'}
                     alt={course.title}
                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                   />
                   <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent"></div>
-                  
+
                   <div class="absolute top-3 left-3 flex gap-1.5">
                     <span class="text-[11px] font-bold text-white uppercase tracking-wide bg-slate-950/70 backdrop-blur-md px-2.5 py-0.5 rounded-full border border-white/20">
                       {course.category_name}
@@ -1351,7 +1356,7 @@ app.get('/courses', async (c) => {
 
                 <div class="p-6">
                   <p class="text-slate-600 text-xs sm:text-sm line-clamp-3 leading-relaxed">{course.summary}</p>
-                  
+
                   <div class="mt-4 pt-4 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs font-semibold text-slate-500">
                     <div class="flex items-center gap-1.5">
                       <span>⏱</span> <span>{course.duration_weeks} Weeks</span>
@@ -1436,7 +1441,7 @@ app.get('/courses/:slug', async (c) => {
       ...s,
       chapters: chapMap.get(Number(s.id)) || []
     }));
-  } catch {}
+  } catch { }
 
   const isCadet = course.code === 'CAD-101';
   const isComp = course.code === 'COMP-101';
@@ -1446,7 +1451,7 @@ app.get('/courses/:slug', async (c) => {
       {/* Course Hero Banner */}
       <section class="bg-gradient-to-b from-slate-950 via-slate-900 to-blue-950 text-white py-14 px-4 border-b border-slate-800">
         <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-          
+
           <div class="lg:col-span-8 space-y-4">
             <div class="flex items-center gap-2 flex-wrap">
               <a href="/courses" class="text-xs text-blue-400 hover:underline font-bold">&larr; Back to Programs</a>
@@ -1460,7 +1465,7 @@ app.get('/courses/:slug', async (c) => {
             <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black text-white font-heading leading-tight">
               {course.title}
             </h1>
-            
+
             <p class="text-slate-300 text-sm sm:text-base leading-relaxed max-w-3xl">
               {course.summary}
             </p>
@@ -1475,9 +1480,9 @@ app.get('/courses/:slug', async (c) => {
 
           <div class="lg:col-span-4">
             <div class="rounded-2xl overflow-hidden border border-slate-800 shadow-2xl">
-              <img 
-                src={course.cover_image_url || '/images/campus-life.jpg'} 
-                alt={course.title} 
+              <img
+                src={course.cover_image_url || '/images/campus-life.jpg'}
+                alt={course.title}
                 class="w-full h-56 object-cover"
               />
             </div>
@@ -1489,10 +1494,10 @@ app.get('/courses/:slug', async (c) => {
       {/* Main Course Details Body */}
       <div class="max-w-7xl mx-auto px-4 py-12">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-10">
-          
+
           {/* Left Column: Syllabus, Modules & Activities */}
           <div class="lg:col-span-8 space-y-10">
-            
+
             {/* Course Description */}
             <div class="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-4">
               <h2 class="text-xl font-black text-slate-900 font-heading">Program Overview & Training Process</h2>
@@ -1656,7 +1661,7 @@ app.get('/courses/:slug', async (c) => {
           {/* Right Column: Sticky Tuition & Enrollment Card */}
           <div class="lg:col-span-4">
             <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-lg sticky top-24 space-y-6">
-              
+
               <div>
                 <span class="text-xs text-slate-400 block font-bold uppercase tracking-wider">Tuition Fee</span>
                 <div class="text-3xl font-black text-slate-900 mt-1">
@@ -1729,7 +1734,7 @@ app.get('/schedules', async (c) => {
   return c.html(
     <Layout title="Weekly Class Schedules, Drill Timings & PC Lab Slots | Sharp Academy">
       <div class="max-w-7xl mx-auto px-4 py-12">
-        
+
         <div class="mb-10 text-center max-w-2xl mx-auto">
           <span class="text-blue-700 bg-blue-100 font-bold text-xs uppercase tracking-wider px-3 py-1 rounded-full border border-blue-200">
             Academy Timetable
@@ -1806,7 +1811,7 @@ app.get('/admissions', async (c) => {
   return c.html(
     <Layout title="Online Student Admission Registration | Sharp Academy">
       <div class="max-w-4xl mx-auto px-4 py-12">
-        
+
         <div class="text-center mb-10 max-w-2xl mx-auto">
           <span class="text-blue-700 bg-blue-100 font-bold text-xs uppercase tracking-wider px-3 py-1 rounded-full border border-blue-200">
             Admissions Fall 2026
@@ -1820,11 +1825,11 @@ app.get('/admissions', async (c) => {
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          
+
           {/* Left: Application Form */}
           <div class="lg:col-span-8">
             <form action="/api/admissions/submit" method="post" class="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm space-y-6">
-              
+
               <div class="border-b border-slate-100 pb-4">
                 <h3 class="text-base font-bold text-slate-900 font-heading">Applicant Information</h3>
                 <p class="text-xs text-slate-500">Provide accurate details for registration and roll number allocation.</p>
@@ -2000,7 +2005,7 @@ app.get('/exam/:examId', async (c) => {
   let student: any = null;
   try {
     student = await db.prepare('SELECT id, full_name, email, city, avatar_url, phone FROM users WHERE role = "student" LIMIT 1').first();
-  } catch {}
+  } catch { }
   if (!student) {
     student = { id: 3, full_name: "Hamza Ali", email: "hamza.cadet@sharpacademy.pk", roll_number: "CAD-2026-003", avatar_url: "" };
   }
@@ -2039,7 +2044,7 @@ app.get('/exam/:examId', async (c) => {
     (dirGroups || []).forEach((g: any) => {
       if (g?.code) directionGroupMap.set(String(g.code), g);
     });
-  } catch {}
+  } catch { }
 
   // 4. Anti-Cheating Dynamic Question Shuffling
   let assignedSetCode = "Standard (Set A)";
@@ -2056,7 +2061,7 @@ app.get('/exam/:examId', async (c) => {
           const idxB = order.indexOf(b.id);
           return (idxA >= 0 ? idxA : 999) - (idxB >= 0 ? idxB : 999);
         });
-      } catch {}
+      } catch { }
     }
   } else if (exam.shuffle_questions === 1) {
     // Deterministic per-student pseudo-random permutation
@@ -2070,13 +2075,13 @@ app.get('/exam/:examId', async (c) => {
   return c.html(
     <Layout title={`${exam.title} — CBT Online Examination Console`} hideHeaderFooter={true}>
       <div class="min-h-screen bg-slate-100/70 text-slate-900 flex flex-col font-sans" id="cbt-app">
-        
+
         {/* ==================================================================== */}
         {/* STICKY CBT EXAMINATION CONSOLE HEADER (Academic Institutional Theme) */}
         {/* ==================================================================== */}
         <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-xs">
           <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
-            
+
             {/* Left: Academy Crest & Exam Meta */}
             <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start">
               <div class="flex items-center gap-3">
@@ -2125,10 +2130,10 @@ app.get('/exam/:examId', async (c) => {
 
             {/* Right: Live Visual Countdown Clock & Finish Button */}
             <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-              
+
               {/* Desktop Countdown Clock */}
-              <div 
-                id="timer-box" 
+              <div
+                id="timer-box"
                 class="hidden sm:flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-50 border-2 border-emerald-500/70 text-emerald-800 font-mono font-black text-lg shadow-2xs transition-colors duration-300"
               >
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" id="timer-dot"></span>
@@ -2136,8 +2141,8 @@ app.get('/exam/:examId', async (c) => {
               </div>
 
               {/* Review & Finish Button */}
-              <button 
-                type="button" 
+              <button
+                type="button"
                 id="open-submit-modal-btn"
                 class="flex-1 sm:flex-none bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-800 hover:to-indigo-800 text-white font-extrabold text-xs sm:text-sm px-5 py-2.5 rounded-xl transition shadow-md shadow-blue-700/20 flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
               >
@@ -2181,7 +2186,7 @@ app.get('/exam/:examId', async (c) => {
         <main class="flex-1 max-w-7xl mx-auto w-full px-4 py-6 sm:py-8">
           <form id="exam-form" action={`/api/exams/${examId}/submit`} method="post">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-              
+
               {/* LEFT COLUMN: QUESTION STREAM (col-span-8) */}
               <div class="lg:col-span-8 space-y-6" id="questions-container">
                 {questions.map((q: any, idx: number) => {
@@ -2197,9 +2202,9 @@ app.get('/exam/:examId', async (c) => {
                   }
 
                   return (
-                    <article 
-                      id={`qcard-${idx}`} 
-                      data-qidx={idx} 
+                    <article
+                      id={`qcard-${idx}`}
+                      data-qidx={idx}
                       data-qid={q.id}
                       class="question-card bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-sm hover:shadow-md transition-all duration-200 relative group"
                     >
@@ -2228,34 +2233,34 @@ app.get('/exam/:examId', async (c) => {
                             {qType === "long_answer" && "Long Essay"}
                             {qType === "non_verbal" && (
                               optData.sub_type === "analogy" ? "Non-Verbal: Analogy (تشبیہ)" :
-                              optData.sub_type === "matrix" ? `Non-Verbal: Matrix (${optData.matrix_grid || "2x2"})` :
-                              optData.sub_type === "odd_one_out" ? "Non-Verbal: Odd One Out (مختلف شکل)" :
-                              "Non-Verbal: Series (تسلسل)"
+                                optData.sub_type === "matrix" ? `Non-Verbal: Matrix (${optData.matrix_grid || "2x2"})` :
+                                  optData.sub_type === "odd_one_out" ? "Non-Verbal: Odd One Out (مختلف شکل)" :
+                                    "Non-Verbal: Series (تسلسل)"
                             )}
                             {qType === "verbal_reasoning" && (
                               optData.sub_type === "analogy" ? "Verbal: Analogy (الفاظ کی تشبیہ)" :
-                              optData.sub_type === "series" ? "Verbal: Sequence (تسلسل)" :
-                              optData.sub_type === "odd_one_out" ? "Verbal: Odd Word Out (غیر متعلق لفظ)" :
-                              optData.sub_type === "coding" ? "Verbal: Coding & Decoding (کوڈنگ)" :
-                              "Verbal: Blood Relations & Kinship"
+                                optData.sub_type === "series" ? "Verbal: Sequence (تسلسل)" :
+                                  optData.sub_type === "odd_one_out" ? "Verbal: Odd Word Out (غیر متعلق لفظ)" :
+                                    optData.sub_type === "coding" ? "Verbal: Coding & Decoding (کوڈنگ)" :
+                                      "Verbal: Blood Relations & Kinship"
                             )}
                           </span>
                         </div>
 
                         {/* Top-Right Tools: Flag Button & Marks */}
                         <div class="flex items-center gap-2">
-                          <button 
-                            type="button" 
-                            data-action="toggle-flag" 
+                          <button
+                            type="button"
+                            data-action="toggle-flag"
                             data-idx={idx}
                             class="flag-btn text-xs font-bold text-slate-600 hover:text-amber-700 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-amber-50 border border-slate-200 transition flex items-center gap-1.5 shadow-2xs cursor-pointer"
                           >
                             <span>⭐</span>
                             <span class="flag-label">Flag</span>
                           </button>
-                          <button 
-                            type="button" 
-                            data-action="clear-answer" 
+                          <button
+                            type="button"
+                            data-action="clear-answer"
                             data-idx={idx}
                             data-qid={q.id}
                             class="text-xs font-bold text-slate-500 hover:text-rose-600 hover:bg-rose-50 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 transition shadow-2xs cursor-pointer"
@@ -2276,7 +2281,7 @@ app.get('/exam/:examId', async (c) => {
                         let ex: any = null;
                         try {
                           if (grp.example_json) ex = JSON.parse(grp.example_json);
-                        } catch {}
+                        } catch { }
                         return (
                           <div class="mb-5 p-4 rounded-2xl bg-indigo-50/80 border border-indigo-200 space-y-2">
                             <div class="flex flex-wrap items-center gap-2">
@@ -2371,12 +2376,12 @@ app.get('/exam/:examId', async (c) => {
                       {q.question_text && (() => {
                         const isRtl = isRTLText(q.question_text);
                         const isUrdu = isUrduText(q.question_text);
-                        const fontClass = isRtl 
-                          ? (isUrdu ? 'font-urdu text-right text-xl font-normal leading-loose' : 'font-arabic text-right text-lg font-bold leading-relaxed') 
+                        const fontClass = isRtl
+                          ? (isUrdu ? 'font-urdu text-right text-xl font-normal leading-loose' : 'font-arabic text-right text-lg font-bold leading-relaxed')
                           : 'text-base sm:text-lg font-semibold leading-relaxed';
                         return (
-                          <div 
-                            dir="auto" 
+                          <div
+                            dir="auto"
                             class={`text-slate-900 mb-6 ${fontClass}`}
                           >
                             {renderRichText(q.question_text)}
@@ -2393,19 +2398,19 @@ app.get('/exam/:examId', async (c) => {
                             const optLetter = String.fromCharCode(65 + oIdx);
                             const isOptRtl = isRTLText(opt.text);
                             const isOptUrdu = isUrduText(opt.text);
-                            const optFontClass = isOptRtl 
-                              ? (isOptUrdu ? 'font-urdu text-right text-lg' : 'font-arabic text-right text-sm font-semibold') 
+                            const optFontClass = isOptRtl
+                              ? (isOptUrdu ? 'font-urdu text-right text-lg' : 'font-arabic text-right text-sm font-semibold')
                               : 'text-sm font-medium';
                             return (
-                              <label 
-                                dir="auto" 
+                              <label
+                                dir="auto"
                                 class="option-label flex items-center gap-3.5 p-4 rounded-xl border-2 border-slate-200 bg-white hover:bg-blue-50/50 hover:border-blue-400 cursor-pointer transition select-none group shadow-2xs"
                               >
-                                <input 
-                                  type="radio" 
-                                  name={`question_${q.id}`} 
-                                  value={opt.id} 
-                                  class="w-4 h-4 text-blue-600 bg-white border-slate-300 focus:ring-blue-500 shrink-0" 
+                                <input
+                                  type="radio"
+                                  name={`question_${q.id}`}
+                                  value={opt.id}
+                                  class="w-4 h-4 text-blue-600 bg-white border-slate-300 focus:ring-blue-500 shrink-0"
                                 />
                                 <span class="option-bubble w-8 h-8 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center shrink-0 group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600 transition shadow-2xs">
                                   {optLetter}
@@ -2432,19 +2437,19 @@ app.get('/exam/:examId', async (c) => {
                             const optLetter = String.fromCharCode(65 + oIdx);
                             const isOptRtl = isRTLText(opt.text);
                             const isOptUrdu = isUrduText(opt.text);
-                            const optFontClass = isOptRtl 
-                              ? (isOptUrdu ? 'font-urdu text-right text-lg' : 'font-arabic text-right text-sm font-semibold') 
+                            const optFontClass = isOptRtl
+                              ? (isOptUrdu ? 'font-urdu text-right text-lg' : 'font-arabic text-right text-sm font-semibold')
                               : 'text-sm font-medium';
                             return (
-                              <label 
-                                dir="auto" 
+                              <label
+                                dir="auto"
                                 class="option-label flex items-center gap-3.5 p-4 rounded-xl border-2 border-slate-200 bg-white hover:bg-purple-50/50 hover:border-purple-400 cursor-pointer transition select-none group shadow-2xs"
                               >
-                                <input 
-                                  type="checkbox" 
-                                  name={`question_${q.id}`} 
-                                  value={opt.id} 
-                                  class="w-4 h-4 text-purple-600 bg-white border-slate-300 rounded focus:ring-purple-500 shrink-0" 
+                                <input
+                                  type="checkbox"
+                                  name={`question_${q.id}`}
+                                  value={opt.id}
+                                  class="w-4 h-4 text-purple-600 bg-white border-slate-300 rounded focus:ring-purple-500 shrink-0"
                                 />
                                 <span class="option-bubble w-8 h-8 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 font-extrabold text-xs flex items-center justify-center shrink-0 group-hover:bg-purple-600 group-hover:text-white group-hover:border-purple-600 transition shadow-2xs">
                                   {optLetter}
@@ -2486,11 +2491,11 @@ app.get('/exam/:examId', async (c) => {
                           <label class="block text-xs font-bold uppercase text-slate-500 tracking-wider">
                             Type Your Answer Below:
                           </label>
-                          <input 
-                            type="text" 
-                            name={`question_${q.id}`} 
+                          <input
+                            type="text"
+                            name={`question_${q.id}`}
                             dir="auto"
-                            placeholder={optData.placeholder || "Type missing word or phrase / خالی جگہ پر کریں..."} 
+                            placeholder={optData.placeholder || "Type missing word or phrase / خالی جگہ پر کریں..."}
                             class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 bg-white text-slate-900 font-semibold text-sm focus:border-blue-600 focus:outline-none shadow-2xs"
                           />
                         </div>
@@ -2515,8 +2520,8 @@ app.get('/exam/:examId', async (c) => {
                                 </div>
                                 <div class="flex items-center gap-2">
                                   <span class="text-slate-400 text-xs font-bold">&rarr;</span>
-                                  <select 
-                                    name={`question_${q.id}_match_${lItem.id}`} 
+                                  <select
+                                    name={`question_${q.id}_match_${lItem.id}`}
                                     class="px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 min-w-[200px] shadow-2xs"
                                   >
                                     <option value="">-- Choose Match --</option>
@@ -2542,11 +2547,11 @@ app.get('/exam/:examId', async (c) => {
                             Calculated Numeric Value {optData.unit ? `(${optData.unit})` : ""}:
                           </label>
                           <div class="flex items-center gap-3">
-                            <input 
-                              type="number" 
-                              step="any" 
-                              name={`question_${q.id}`} 
-                              placeholder="e.g. 9.8" 
+                            <input
+                              type="number"
+                              step="any"
+                              name={`question_${q.id}`}
+                              placeholder="e.g. 9.8"
                               class="flex-1 px-4 py-3 rounded-xl border-2 border-slate-200 bg-white font-mono font-bold text-slate-900 text-sm focus:border-blue-600 focus:outline-none shadow-2xs"
                             />
                             {optData.unit && (
@@ -2566,11 +2571,11 @@ app.get('/exam/:examId', async (c) => {
                           <label class="block text-xs font-bold uppercase text-slate-500 tracking-wider">
                             Short Response:
                           </label>
-                          <textarea 
-                            name={`question_${q.id}`} 
-                            rows={3} 
+                          <textarea
+                            name={`question_${q.id}`}
+                            rows={3}
                             dir="auto"
-                            placeholder="Write a concise 1-2 sentence response / مختصر جواب تحریر کریں..." 
+                            placeholder="Write a concise 1-2 sentence response / مختصر جواب تحریر کریں..."
                             class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 bg-white font-medium text-slate-900 text-sm focus:border-blue-600 focus:outline-none leading-relaxed shadow-2xs"
                           />
                         </div>
@@ -2591,11 +2596,11 @@ app.get('/exam/:examId', async (c) => {
                               </span>
                             )}
                           </div>
-                          <textarea 
-                            name={`question_${q.id}`} 
-                            rows={6} 
+                          <textarea
+                            name={`question_${q.id}`}
+                            rows={6}
                             dir="auto"
-                            placeholder="Write your comprehensive analysis, mathematical derivations, or essay here / تفصیلی جواب یا ثبوت یہاں درج کریں..." 
+                            placeholder="Write your comprehensive analysis, mathematical derivations, or essay here / تفصیلی جواب یا ثبوت یہاں درج کریں..."
                             class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 bg-white font-sans text-slate-900 text-sm focus:border-blue-600 focus:outline-none leading-relaxed shadow-2xs"
                           />
                         </div>
@@ -2633,7 +2638,7 @@ app.get('/exam/:examId', async (c) => {
                                   imgIdx++;
                                 }
                               }
-                            } catch {}
+                            } catch { }
                           }
                         }
 
@@ -2642,242 +2647,242 @@ app.get('/exam/:examId', async (c) => {
                           : problemImages.length;
 
                         return (
-                        <div class="pt-2 space-y-4">
-                          {effectiveSeq ? (
-                            <div class="p-4 sm:p-5 rounded-2xl bg-indigo-50/40 border border-indigo-200 space-y-3">
-                              <span class="text-[11px] font-black uppercase tracking-wider text-indigo-900 block">
-                                Problem Figures Pattern:
-                              </span>
-                              <div class="flex flex-wrap items-center justify-center gap-3 py-2">
-                                {effectiveSeq.map((item: any, sIdx: number) =>
-                                  item.kind === "image" ? (
-                                    <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl border border-slate-200 bg-white p-2 flex items-center justify-center shadow-xs">
-                                      <img src={item.image_url} alt={item.label || `Figure ${sIdx + 1}`} class="max-h-full max-w-full object-contain" />
-                                    </div>
-                                  ) : (
-                                    <span class={item.text === "?" ? "w-20 h-20 sm:w-24 sm:h-24 rounded-xl border-2 border-dashed border-amber-500 bg-amber-100/60 flex items-center justify-center text-2xl font-black text-amber-700" : "px-2 font-black text-2xl text-indigo-700 select-none"}>
-                                      {item.text}
-                                    </span>
-                                  )
-                                )}
+                          <div class="pt-2 space-y-4">
+                            {effectiveSeq ? (
+                              <div class="p-4 sm:p-5 rounded-2xl bg-indigo-50/40 border border-indigo-200 space-y-3">
+                                <span class="text-[11px] font-black uppercase tracking-wider text-indigo-900 block">
+                                  Problem Figures Pattern:
+                                </span>
+                                <div class="flex flex-wrap items-center justify-center gap-3 py-2">
+                                  {effectiveSeq.map((item: any, sIdx: number) =>
+                                    item.kind === "image" ? (
+                                      <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl border border-slate-200 bg-white p-2 flex items-center justify-center shadow-xs">
+                                        <img src={item.image_url} alt={item.label || `Figure ${sIdx + 1}`} class="max-h-full max-w-full object-contain" />
+                                      </div>
+                                    ) : (
+                                      <span class={item.text === "?" ? "w-20 h-20 sm:w-24 sm:h-24 rounded-xl border-2 border-dashed border-amber-500 bg-amber-100/60 flex items-center justify-center text-2xl font-black text-amber-700" : "px-2 font-black text-2xl text-indigo-700 select-none"}>
+                                        {item.text}
+                                      </span>
+                                    )
+                                  )}
+                                </div>
                               </div>
-                            </div>
-                          ) : (
-                            <>
-                          {/* SUBTYPE 1: SERIES / SEQUENCE & GENERAL NON-VERBAL */}
-                          {(!optData.sub_type ||
-                            optData.sub_type === "series" ||
-                            optData.sub_type === "completion_of_series" ||
-                            optData.sub_type.includes("series") ||
-                            (!["analogy", "matrix"].includes(optData.sub_type) && problemImages.length > 0)) && (
-                            <div class="p-4 sm:p-5 rounded-2xl bg-amber-50/50 border border-amber-200 space-y-3">
-                              <span class="text-[11px] font-black uppercase tracking-wider text-amber-900 block">
-                                Problem Sequence Strip (Target at Slot {targetSlot + 1}):
-                              </span>
-                              <div class="flex items-center gap-2.5 sm:gap-4 overflow-x-auto pb-2 pt-1">
-                                {Array.from({ length: problemImages.length + 1 }).map((_, sIdx) => {
-                                  const isTarget = sIdx === targetSlot;
-                                  const imgUrl = sIdx < problemImages.length ? problemImages[sIdx] : null;
-                                  return (
-                                    <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-                                      {isTarget && (
-                                        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-                                          <div class="flex flex-col items-center shrink-0">
-                                            <span class="text-[10px] font-bold text-amber-800 mb-1">Target (?)</span>
-                                            <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl border-2 border-dashed border-amber-500 bg-amber-100/60 flex flex-col items-center justify-center text-amber-700 animate-pulse">
-                                              {optData.target_image_url ? (
-                                                <img src={optData.target_image_url} alt="Target (?)" class="max-h-full max-w-full object-contain p-1" />
-                                              ) : (
-                                                <>
-                                                  <span class="text-2xl font-black">?</span>
-                                                  <span class="text-[9px] font-bold text-amber-800">Missing</span>
-                                                </>
+                            ) : (
+                              <>
+                                {/* SUBTYPE 1: SERIES / SEQUENCE & GENERAL NON-VERBAL */}
+                                {(!optData.sub_type ||
+                                  optData.sub_type === "series" ||
+                                  optData.sub_type === "completion_of_series" ||
+                                  optData.sub_type.includes("series") ||
+                                  (!["analogy", "matrix"].includes(optData.sub_type) && problemImages.length > 0)) && (
+                                    <div class="p-4 sm:p-5 rounded-2xl bg-amber-50/50 border border-amber-200 space-y-3">
+                                      <span class="text-[11px] font-black uppercase tracking-wider text-amber-900 block">
+                                        Problem Sequence Strip (Target at Slot {targetSlot + 1}):
+                                      </span>
+                                      <div class="flex items-center gap-2.5 sm:gap-4 overflow-x-auto pb-2 pt-1">
+                                        {Array.from({ length: problemImages.length + 1 }).map((_, sIdx) => {
+                                          const isTarget = sIdx === targetSlot;
+                                          const imgUrl = sIdx < problemImages.length ? problemImages[sIdx] : null;
+                                          return (
+                                            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                                              {isTarget && (
+                                                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                                                  <div class="flex flex-col items-center shrink-0">
+                                                    <span class="text-[10px] font-bold text-amber-800 mb-1">Target (?)</span>
+                                                    <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl border-2 border-dashed border-amber-500 bg-amber-100/60 flex flex-col items-center justify-center text-amber-700 animate-pulse">
+                                                      {optData.target_image_url ? (
+                                                        <img src={optData.target_image_url} alt="Target (?)" class="max-h-full max-w-full object-contain p-1" />
+                                                      ) : (
+                                                        <>
+                                                          <span class="text-2xl font-black">?</span>
+                                                          <span class="text-[9px] font-bold text-amber-800">Missing</span>
+                                                        </>
+                                                      )}
+                                                    </div>
+                                                  </div>
+                                                  {sIdx < problemImages.length && (
+                                                    <span class="text-amber-600 font-black text-xl select-none">&rarr;</span>
+                                                  )}
+                                                </div>
+                                              )}
+                                              {imgUrl && (
+                                                <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                                                  <div class="flex flex-col items-center">
+                                                    <span class="text-[10px] font-bold text-slate-500 mb-1">Figure {sIdx + 1}</span>
+                                                    <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl border border-slate-200 bg-white p-2 flex items-center justify-center shadow-xs">
+                                                      <img src={imgUrl} alt={`Problem ${sIdx + 1}`} class="max-h-full max-w-full object-contain" />
+                                                    </div>
+                                                  </div>
+                                                  {(sIdx < problemImages.length - 1 || targetSlot > sIdx) && (
+                                                    <span class="text-slate-400 font-bold text-lg select-none">&rarr;</span>
+                                                  )}
+                                                </div>
                                               )}
                                             </div>
-                                          </div>
-                                          {sIdx < problemImages.length && (
-                                            <span class="text-amber-600 font-black text-xl select-none">&rarr;</span>
-                                          )}
-                                        </div>
-                                      )}
-                                      {imgUrl && (
-                                        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+                                  )}
+
+                                {/* SUBTYPE 2: ANALOGY */}
+                                {optData.sub_type === "analogy" && (
+                                  <div class="p-4 sm:p-5 rounded-2xl bg-indigo-50/50 border border-indigo-200 space-y-3">
+                                    <span class="text-[11px] font-black uppercase tracking-wider text-indigo-900 block">
+                                      Figure Analogy: Figure A is to Figure B as Figure C is to (?)
+                                    </span>
+                                    <div class="flex flex-col sm:flex-row items-center justify-center gap-4 py-2">
+                                      <div class="p-3.5 rounded-2xl border border-indigo-200 bg-white shadow-xs">
+                                        <span class="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 block mb-2 text-center border border-indigo-100">
+                                          Given Pair (دیا گیا تعلق)
+                                        </span>
+                                        <div class="flex items-center gap-3">
                                           <div class="flex flex-col items-center">
-                                            <span class="text-[10px] font-bold text-slate-500 mb-1">Figure {sIdx + 1}</span>
-                                            <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl border border-slate-200 bg-white p-2 flex items-center justify-center shadow-xs">
-                                              <img src={imgUrl} alt={`Problem ${sIdx + 1}`} class="max-h-full max-w-full object-contain" />
+                                            <span class="text-[10px] font-bold text-slate-500 mb-1">Fig A</span>
+                                            <div class="w-20 h-20 rounded-xl border border-slate-200 bg-slate-50/50 p-1.5 flex items-center justify-center">
+                                              {optData.problem_images?.[0] ? (
+                                                <img src={optData.problem_images[0]} alt="Fig A" class="max-h-full max-w-full object-contain" />
+                                              ) : (<span class="text-xs text-slate-400">A</span>)}
                                             </div>
                                           </div>
-                                          {(sIdx < problemImages.length - 1 || targetSlot > sIdx) && (
-                                            <span class="text-slate-400 font-bold text-lg select-none">&rarr;</span>
-                                          )}
+                                          <span class="text-xl font-black text-indigo-600">:</span>
+                                          <div class="flex flex-col items-center">
+                                            <span class="text-[10px] font-bold text-slate-500 mb-1">Fig B</span>
+                                            <div class="w-20 h-20 rounded-xl border border-slate-200 bg-slate-50/50 p-1.5 flex items-center justify-center">
+                                              {optData.problem_images?.[1] ? (
+                                                <img src={optData.problem_images[1]} alt="Fig B" class="max-h-full max-w-full object-contain" />
+                                              ) : (<span class="text-xs text-slate-400">B</span>)}
+                                            </div>
+                                          </div>
                                         </div>
-                                      )}
+                                      </div>
+
+                                      <div class="flex flex-col items-center px-3 py-1.5 rounded-xl bg-indigo-600 text-white shadow-xs shrink-0 font-black">
+                                        <span class="text-xl leading-none">::</span>
+                                        <span class="text-[9px] uppercase">AS</span>
+                                      </div>
+
+                                      <div class="p-3.5 rounded-2xl border border-amber-200 bg-white shadow-xs">
+                                        <span class="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-amber-50 text-amber-800 block mb-2 text-center border border-amber-100">
+                                          Target Pair (حل طلب تعلق)
+                                        </span>
+                                        <div class="flex items-center gap-3">
+                                          <div class="flex flex-col items-center">
+                                            <span class="text-[10px] font-bold text-slate-500 mb-1">Fig C</span>
+                                            <div class="w-20 h-20 rounded-xl border border-slate-200 bg-slate-50/50 p-1.5 flex items-center justify-center">
+                                              {optData.problem_images?.[2] ? (
+                                                <img src={optData.problem_images[2]} alt="Fig C" class="max-h-full max-w-full object-contain" />
+                                              ) : (<span class="text-xs text-slate-400">C</span>)}
+                                            </div>
+                                          </div>
+                                          <span class="text-xl font-black text-amber-600">:</span>
+                                          <div class="flex flex-col items-center">
+                                            <span class="text-[10px] font-bold text-amber-800 mb-1">Fig D (?)</span>
+                                            <div class="w-20 h-20 rounded-xl border-2 border-dashed border-amber-500 bg-amber-100/60 flex flex-col items-center justify-center text-amber-700 animate-pulse">
+                                              <span class="text-2xl font-black">?</span>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
                                     </div>
+                                  </div>
+                                )}
+
+                                {/* SUBTYPE 3: MATRIX */}
+                                {optData.sub_type === "matrix" && (
+                                  <div class="p-4 sm:p-5 rounded-2xl bg-teal-50/50 border border-teal-200 space-y-3">
+                                    <span class="text-[11px] font-black uppercase tracking-wider text-teal-900 block text-center">
+                                      Pattern Matrix ({optData.matrix_grid === "3x3" ? "3 × 3 Grid" : "2 × 2 Grid"}):
+                                    </span>
+                                    {optData.matrix_grid === "3x3" ? (
+                                      <div class="grid grid-cols-3 gap-2.5 max-w-xs mx-auto p-3.5 bg-white border border-slate-200 rounded-2xl shadow-xs">
+                                        {Array.from({ length: 8 }).map((_, cIdx) => {
+                                          const cellUrl = (Array.isArray(optData.problem_images) ? optData.problem_images : [])[cIdx] || "";
+                                          return (
+                                            <div class="w-20 h-20 rounded-xl border border-slate-200 bg-slate-50/60 p-1.5 flex items-center justify-center overflow-hidden">
+                                              {cellUrl ? (
+                                                <img src={cellUrl} alt={`Cell ${cIdx + 1}`} class="max-h-full max-w-full object-contain" />
+                                              ) : (<span class="text-[10px] text-slate-400 font-bold">{cIdx + 1}</span>)}
+                                            </div>
+                                          );
+                                        })}
+                                        <div class="w-20 h-20 rounded-xl border-2 border-dashed border-amber-500 bg-amber-100/60 flex flex-col items-center justify-center text-amber-700 animate-pulse">
+                                          <span class="text-2xl font-black">?</span>
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <div class="grid grid-cols-2 gap-3 max-w-xs mx-auto p-3.5 bg-white border border-slate-200 rounded-2xl shadow-xs">
+                                        {Array.from({ length: 3 }).map((_, cIdx) => {
+                                          const cellUrl = (Array.isArray(optData.problem_images) ? optData.problem_images : [])[cIdx] || "";
+                                          return (
+                                            <div class="w-24 h-24 rounded-xl border border-slate-200 bg-slate-50/60 p-2 flex items-center justify-center overflow-hidden">
+                                              {cellUrl ? (
+                                                <img src={cellUrl} alt={`Cell ${cIdx + 1}`} class="max-h-full max-w-full object-contain" />
+                                              ) : (<span class="text-xs text-slate-400 font-bold">{cIdx + 1}</span>)}
+                                            </div>
+                                          );
+                                        })}
+                                        <div class="w-24 h-24 rounded-xl border-2 border-dashed border-amber-500 bg-amber-100/60 flex flex-col items-center justify-center text-amber-700 animate-pulse">
+                                          <span class="text-3xl font-black">?</span>
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </>
+                            )}
+
+                            {/* SUBTYPE 4: ODD ONE OUT NOTICE */}
+                            {optData.sub_type === "odd_one_out" && (
+                              <div class="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 flex items-center gap-2 text-rose-900 text-xs font-semibold">
+                                <span class="text-base">⭐</span>
+                                <span>
+                                  <strong>مختلف شکل کی نشاندہی کریں:</strong> Four figures below share a geometric or spatial property. Select the ONE figure that is the Odd One Out (5 Options A-E).
+                                </span>
+                              </div>
+                            )}
+
+                            {/* 5-Option Figure Grid (A-E) */}
+                            <div class="space-y-2 pt-2">
+                              <label class="block text-xs font-black uppercase text-slate-600 tracking-wider">
+                                {optData.sub_type === "odd_one_out"
+                                  ? "Select The Odd One Out / مختلف شکل کا انتخاب کریں (A-E):"
+                                  : "Select The Correct Answer Figure / درست جواب چنیں (A-E):"}
+                              </label>
+                              <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                                {(Array.isArray(optData.options) ? optData.options : []).map((opt: any, oIdx: number) => {
+                                  const optLetter = opt.label || String.fromCharCode(65 + oIdx);
+                                  return (
+                                    <label class="option-label relative flex flex-col items-center p-3 rounded-2xl border-2 border-slate-200 bg-white hover:border-blue-500 hover:bg-blue-50/30 cursor-pointer transition group shadow-2xs">
+                                      <div class="w-full flex items-center justify-between mb-2">
+                                        <span class="option-bubble w-7 h-7 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 font-black text-xs flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600 transition">
+                                          {optLetter}
+                                        </span>
+                                        <input
+                                          type="radio"
+                                          name={`question_${q.id}`}
+                                          value={opt.id}
+                                          class="w-4 h-4 text-blue-600 bg-white border-slate-300 focus:ring-blue-500"
+                                        />
+                                      </div>
+                                      <div class="w-full h-24 sm:h-28 rounded-xl border border-slate-200 bg-slate-50/60 p-2 flex items-center justify-center mb-2 overflow-hidden">
+                                        {opt.image_url ? (
+                                          <img src={opt.image_url} alt={optLetter} class="max-h-full max-w-full object-contain" />
+                                        ) : (
+                                          <span class="text-xs text-slate-400 font-medium">Figure {optLetter}</span>
+                                        )}
+                                      </div>
+                                      {opt.text && (
+                                        <span class="text-[11px] font-semibold text-slate-600 text-center leading-tight truncate w-full">
+                                          {opt.text}
+                                        </span>
+                                      )}
+                                    </label>
                                   );
                                 })}
                               </div>
                             </div>
-                          )}
-
-                          {/* SUBTYPE 2: ANALOGY */}
-                          {optData.sub_type === "analogy" && (
-                            <div class="p-4 sm:p-5 rounded-2xl bg-indigo-50/50 border border-indigo-200 space-y-3">
-                              <span class="text-[11px] font-black uppercase tracking-wider text-indigo-900 block">
-                                Figure Analogy: Figure A is to Figure B as Figure C is to (?)
-                              </span>
-                              <div class="flex flex-col sm:flex-row items-center justify-center gap-4 py-2">
-                                <div class="p-3.5 rounded-2xl border border-indigo-200 bg-white shadow-xs">
-                                  <span class="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-50 text-indigo-800 block mb-2 text-center border border-indigo-100">
-                                    Given Pair (دیا گیا تعلق)
-                                  </span>
-                                  <div class="flex items-center gap-3">
-                                    <div class="flex flex-col items-center">
-                                      <span class="text-[10px] font-bold text-slate-500 mb-1">Fig A</span>
-                                      <div class="w-20 h-20 rounded-xl border border-slate-200 bg-slate-50/50 p-1.5 flex items-center justify-center">
-                                        {optData.problem_images?.[0] ? (
-                                          <img src={optData.problem_images[0]} alt="Fig A" class="max-h-full max-w-full object-contain" />
-                                        ) : (<span class="text-xs text-slate-400">A</span>)}
-                                      </div>
-                                    </div>
-                                    <span class="text-xl font-black text-indigo-600">:</span>
-                                    <div class="flex flex-col items-center">
-                                      <span class="text-[10px] font-bold text-slate-500 mb-1">Fig B</span>
-                                      <div class="w-20 h-20 rounded-xl border border-slate-200 bg-slate-50/50 p-1.5 flex items-center justify-center">
-                                        {optData.problem_images?.[1] ? (
-                                          <img src={optData.problem_images[1]} alt="Fig B" class="max-h-full max-w-full object-contain" />
-                                        ) : (<span class="text-xs text-slate-400">B</span>)}
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-
-                                <div class="flex flex-col items-center px-3 py-1.5 rounded-xl bg-indigo-600 text-white shadow-xs shrink-0 font-black">
-                                  <span class="text-xl leading-none">::</span>
-                                  <span class="text-[9px] uppercase">AS</span>
-                                </div>
-
-                                <div class="p-3.5 rounded-2xl border border-amber-200 bg-white shadow-xs">
-                                  <span class="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-amber-50 text-amber-800 block mb-2 text-center border border-amber-100">
-                                    Target Pair (حل طلب تعلق)
-                                  </span>
-                                  <div class="flex items-center gap-3">
-                                    <div class="flex flex-col items-center">
-                                      <span class="text-[10px] font-bold text-slate-500 mb-1">Fig C</span>
-                                      <div class="w-20 h-20 rounded-xl border border-slate-200 bg-slate-50/50 p-1.5 flex items-center justify-center">
-                                        {optData.problem_images?.[2] ? (
-                                          <img src={optData.problem_images[2]} alt="Fig C" class="max-h-full max-w-full object-contain" />
-                                        ) : (<span class="text-xs text-slate-400">C</span>)}
-                                      </div>
-                                    </div>
-                                    <span class="text-xl font-black text-amber-600">:</span>
-                                    <div class="flex flex-col items-center">
-                                      <span class="text-[10px] font-bold text-amber-800 mb-1">Fig D (?)</span>
-                                      <div class="w-20 h-20 rounded-xl border-2 border-dashed border-amber-500 bg-amber-100/60 flex flex-col items-center justify-center text-amber-700 animate-pulse">
-                                        <span class="text-2xl font-black">?</span>
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          )}
-
-                          {/* SUBTYPE 3: MATRIX */}
-                          {optData.sub_type === "matrix" && (
-                            <div class="p-4 sm:p-5 rounded-2xl bg-teal-50/50 border border-teal-200 space-y-3">
-                              <span class="text-[11px] font-black uppercase tracking-wider text-teal-900 block text-center">
-                                Pattern Matrix ({optData.matrix_grid === "3x3" ? "3 × 3 Grid" : "2 × 2 Grid"}):
-                              </span>
-                              {optData.matrix_grid === "3x3" ? (
-                                <div class="grid grid-cols-3 gap-2.5 max-w-xs mx-auto p-3.5 bg-white border border-slate-200 rounded-2xl shadow-xs">
-                                  {Array.from({ length: 8 }).map((_, cIdx) => {
-                                    const cellUrl = (Array.isArray(optData.problem_images) ? optData.problem_images : [])[cIdx] || "";
-                                    return (
-                                      <div class="w-20 h-20 rounded-xl border border-slate-200 bg-slate-50/60 p-1.5 flex items-center justify-center overflow-hidden">
-                                        {cellUrl ? (
-                                          <img src={cellUrl} alt={`Cell ${cIdx + 1}`} class="max-h-full max-w-full object-contain" />
-                                        ) : (<span class="text-[10px] text-slate-400 font-bold">{cIdx + 1}</span>)}
-                                      </div>
-                                    );
-                                  })}
-                                  <div class="w-20 h-20 rounded-xl border-2 border-dashed border-amber-500 bg-amber-100/60 flex flex-col items-center justify-center text-amber-700 animate-pulse">
-                                    <span class="text-2xl font-black">?</span>
-                                  </div>
-                                </div>
-                              ) : (
-                                <div class="grid grid-cols-2 gap-3 max-w-xs mx-auto p-3.5 bg-white border border-slate-200 rounded-2xl shadow-xs">
-                                  {Array.from({ length: 3 }).map((_, cIdx) => {
-                                    const cellUrl = (Array.isArray(optData.problem_images) ? optData.problem_images : [])[cIdx] || "";
-                                    return (
-                                      <div class="w-24 h-24 rounded-xl border border-slate-200 bg-slate-50/60 p-2 flex items-center justify-center overflow-hidden">
-                                        {cellUrl ? (
-                                          <img src={cellUrl} alt={`Cell ${cIdx + 1}`} class="max-h-full max-w-full object-contain" />
-                                        ) : (<span class="text-xs text-slate-400 font-bold">{cIdx + 1}</span>)}
-                                      </div>
-                                    );
-                                  })}
-                                  <div class="w-24 h-24 rounded-xl border-2 border-dashed border-amber-500 bg-amber-100/60 flex flex-col items-center justify-center text-amber-700 animate-pulse">
-                                    <span class="text-3xl font-black">?</span>
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          )}
-                            </>
-                          )}
-
-                          {/* SUBTYPE 4: ODD ONE OUT NOTICE */}
-                          {optData.sub_type === "odd_one_out" && (
-                            <div class="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 flex items-center gap-2 text-rose-900 text-xs font-semibold">
-                              <span class="text-base">⭐</span>
-                              <span>
-                                <strong>مختلف شکل کی نشاندہی کریں:</strong> Four figures below share a geometric or spatial property. Select the ONE figure that is the Odd One Out (5 Options A-E).
-                              </span>
-                            </div>
-                          )}
-
-                          {/* 5-Option Figure Grid (A-E) */}
-                          <div class="space-y-2 pt-2">
-                            <label class="block text-xs font-black uppercase text-slate-600 tracking-wider">
-                              {optData.sub_type === "odd_one_out"
-                                ? "Select The Odd One Out / مختلف شکل کا انتخاب کریں (A-E):"
-                                : "Select The Correct Answer Figure / درست جواب چنیں (A-E):"}
-                            </label>
-                            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                              {(Array.isArray(optData.options) ? optData.options : []).map((opt: any, oIdx: number) => {
-                                const optLetter = opt.label || String.fromCharCode(65 + oIdx);
-                                return (
-                                  <label class="option-label relative flex flex-col items-center p-3 rounded-2xl border-2 border-slate-200 bg-white hover:border-blue-500 hover:bg-blue-50/30 cursor-pointer transition group shadow-2xs">
-                                    <div class="w-full flex items-center justify-between mb-2">
-                                      <span class="option-bubble w-7 h-7 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 font-black text-xs flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600 transition">
-                                        {optLetter}
-                                      </span>
-                                      <input 
-                                        type="radio" 
-                                        name={`question_${q.id}`} 
-                                        value={opt.id} 
-                                        class="w-4 h-4 text-blue-600 bg-white border-slate-300 focus:ring-blue-500" 
-                                      />
-                                    </div>
-                                    <div class="w-full h-24 sm:h-28 rounded-xl border border-slate-200 bg-slate-50/60 p-2 flex items-center justify-center mb-2 overflow-hidden">
-                                      {opt.image_url ? (
-                                        <img src={opt.image_url} alt={optLetter} class="max-h-full max-w-full object-contain" />
-                                      ) : (
-                                        <span class="text-xs text-slate-400 font-medium">Figure {optLetter}</span>
-                                      )}
-                                    </div>
-                                    {opt.text && (
-                                      <span class="text-[11px] font-semibold text-slate-600 text-center leading-tight truncate w-full">
-                                        {opt.text}
-                                      </span>
-                                    )}
-                                  </label>
-                                );
-                              })}
-                            </div>
                           </div>
-                        </div>
                         );
                       })()}
 
@@ -2886,7 +2891,7 @@ app.get('/exam/:examId', async (c) => {
                       {/* ==================================================== */}
                       {qType === "verbal_reasoning" && (
                         <div class="pt-2 space-y-4">
-                          
+
                           {/* SUBTYPE 1: ANALOGY */}
                           {optData.sub_type === "analogy" && (
                             <div class="p-4 sm:p-5 rounded-2xl bg-teal-50/50 border border-teal-200 space-y-3">
@@ -3029,8 +3034,8 @@ app.get('/exam/:examId', async (c) => {
                               {optData.selection_mode === "multi"
                                 ? "Select All Correct Answers / تمام درست جوابات چنیں:"
                                 : optData.sub_type === "odd_one_out"
-                                ? "Select The Odd One Out / مختلف لفظ کا انتخاب کریں (5 Options A-E):"
-                                : "Select The Correct Answer / درست جواب چنیں (5 Options A-E):"}
+                                  ? "Select The Odd One Out / مختلف لفظ کا انتخاب کریں (5 Options A-E):"
+                                  : "Select The Correct Answer / درست جواب چنیں (5 Options A-E):"}
                             </label>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                               {(Array.isArray(optData.options) ? optData.options : []).map((opt: any, oIdx: number) => {
@@ -3038,11 +3043,11 @@ app.get('/exam/:examId', async (c) => {
                                 const isMulti = optData.selection_mode === "multi";
                                 return (
                                   <label class="option-label flex items-center gap-3 p-3.5 rounded-xl border-2 border-slate-200 bg-white hover:border-blue-500 hover:bg-blue-50/30 cursor-pointer transition select-none group shadow-2xs">
-                                    <input 
+                                    <input
                                       type={isMulti ? "checkbox" : "radio"}
-                                      name={`question_${q.id}`} 
-                                      value={opt.id} 
-                                      class="w-4 h-4 text-blue-600 bg-white border-slate-300 focus:ring-blue-500 shrink-0" 
+                                      name={`question_${q.id}`}
+                                      value={opt.id}
+                                      class="w-4 h-4 text-blue-600 bg-white border-slate-300 focus:ring-blue-500 shrink-0"
                                     />
                                     <span class="option-bubble w-7 h-7 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 font-black text-xs flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600 transition shrink-0">
                                       {optLetter}
@@ -3061,9 +3066,9 @@ app.get('/exam/:examId', async (c) => {
                       {/* Card Footer: Navigation Jump Buttons */}
                       <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
                         {idx > 0 ? (
-                          <button 
-                            type="button" 
-                            data-action="scroll-to" 
+                          <button
+                            type="button"
+                            data-action="scroll-to"
                             data-target={`qcard-${idx - 1}`}
                             class="text-slate-600 hover:text-slate-900 font-bold flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition shadow-2xs cursor-pointer"
                           >
@@ -3071,17 +3076,17 @@ app.get('/exam/:examId', async (c) => {
                           </button>
                         ) : (<div></div>)}
                         {idx < totalQuestions - 1 ? (
-                          <button 
-                            type="button" 
-                            data-action="scroll-to" 
+                          <button
+                            type="button"
+                            data-action="scroll-to"
                             data-target={`qcard-${idx + 1}`}
                             class="text-blue-700 hover:text-blue-800 font-bold flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-blue-200 bg-blue-50/60 hover:bg-blue-100/60 transition shadow-2xs cursor-pointer"
                           >
                             Next (Q{idx + 2}) <span>&rarr;</span>
                           </button>
                         ) : (
-                          <button 
-                            type="button" 
+                          <button
+                            type="button"
                             id="bottom-submit-trigger"
                             class="bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-800 hover:to-indigo-800 text-white font-extrabold px-5 py-2.5 rounded-xl transition shadow-sm cursor-pointer"
                           >
@@ -3097,10 +3102,10 @@ app.get('/exam/:examId', async (c) => {
 
               {/* RIGHT COLUMN: QUESTION PALETTE / NAVIGATOR TRAY (col-span-4) */}
               <div class="lg:col-span-4 sticky top-28 space-y-4">
-                
+
                 {/* Palette Box */}
                 <div class="bg-white rounded-3xl border border-slate-200/90 p-5 shadow-sm">
-                  
+
                   <div class="flex items-center justify-between mb-3.5">
                     <div>
                       <h3 class="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-2 font-heading">
@@ -3129,10 +3134,10 @@ app.get('/exam/:examId', async (c) => {
                   {/* 5-Column Grid of Numbered Buttons */}
                   <div class="grid grid-cols-5 gap-2 max-h-[360px] overflow-y-auto pr-1" id="palette-grid">
                     {questions.map((_: any, idx: number) => (
-                      <button 
-                        type="button" 
+                      <button
+                        type="button"
                         id={`palette-btn-${idx}`}
-                        data-action="scroll-to" 
+                        data-action="scroll-to"
                         data-target={`qcard-${idx}`}
                         data-idx={idx}
                         class="palette-num-btn h-10 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 font-bold text-xs flex items-center justify-center transition border border-slate-200 relative group cursor-pointer"
@@ -3145,15 +3150,15 @@ app.get('/exam/:examId', async (c) => {
 
                   {/* Quick Action: Next Unanswered */}
                   <div class="mt-4 pt-4 border-t border-slate-100 space-y-2">
-                    <button 
-                      type="button" 
+                    <button
+                      type="button"
                       id="jump-next-unanswered-btn"
                       class="w-full bg-slate-50 hover:bg-slate-100 text-slate-800 font-bold text-xs py-2.5 rounded-xl transition flex items-center justify-center gap-2 border border-slate-200 shadow-2xs cursor-pointer"
                     >
                       <span>⚡ Jump to Next Unanswered</span>
                     </button>
-                    <button 
-                      type="button" 
+                    <button
+                      type="button"
                       id="sidebar-finish-btn"
                       class="w-full bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-800 hover:to-indigo-800 text-white font-extrabold text-xs py-3 rounded-xl transition shadow-md shadow-blue-700/20 flex items-center justify-center gap-2 cursor-pointer active:scale-95"
                     >
@@ -3201,7 +3206,7 @@ app.get('/exam/:examId', async (c) => {
         {/* ==================================================================== */}
         <div id="submit-confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div class="bg-white border border-slate-200 max-w-md w-full rounded-3xl p-6 sm:p-7 shadow-2xl space-y-5 animate-in fade-in zoom-in duration-200">
-            
+
             <div class="text-center space-y-2">
               <div class="w-14 h-14 rounded-2xl bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center font-black text-2xl mx-auto shadow-xs">
                 📝
@@ -3236,15 +3241,15 @@ app.get('/exam/:examId', async (c) => {
 
             {/* Modal Actions */}
             <div class="flex items-center gap-3 pt-2">
-              <button 
-                type="button" 
+              <button
+                type="button"
                 id="close-modal-btn"
                 class="flex-1 px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
               >
                 Return to Exam
               </button>
-              <button 
-                type="button" 
+              <button
+                type="button"
                 id="final-submit-trigger"
                 class="flex-1 px-4 py-3 rounded-xl bg-gradient-to-r from-blue-700 to-indigo-700 hover:from-blue-800 hover:to-indigo-800 text-white font-black text-xs transition shadow-md shadow-blue-700/20 cursor-pointer"
               >
@@ -3260,7 +3265,8 @@ app.get('/exam/:examId', async (c) => {
       {/* ==================================================================== */}
       {/* HIGH-PERFORMANCE CLIENT INTERACTIVITY SCRIPT                         */}
       {/* ==================================================================== */}
-      <script dangerouslySetInnerHTML={{ __html: `
+      <script dangerouslySetInnerHTML={{
+        __html: `
         (function() {
           const totalQuestions = ${totalQuestions};
           const examId = "${examId}";
@@ -3714,7 +3720,7 @@ app.post('/api/exams/:examId/submit', async (c) => {
       correctDisplay = accepted.join(" OR ");
     } else if (qType === "column_mapping") {
       let correctMap: Record<string, string> = {};
-      try { correctMap = JSON.parse(q.correct_answer); } catch {}
+      try { correctMap = JSON.parse(q.correct_answer); } catch { }
       const keys = Object.keys(correctMap);
       let matchesCorrect = 0;
       const studentPairs: string[] = [];
@@ -3851,26 +3857,24 @@ app.post('/api/exams/:examId/submit', async (c) => {
         <h2 class="text-xl font-bold text-slate-900 mb-4 font-heading">Answer Key & Performance Breakdown</h2>
         <div class="space-y-4">
           {review.map((r, i) => (
-            <div class={`p-6 rounded-2xl border ${
-              r.evalStatus === 'correct' 
-                ? 'bg-emerald-50/40 border-emerald-200' 
+            <div class={`p-6 rounded-2xl border ${r.evalStatus === 'correct'
+                ? 'bg-emerald-50/40 border-emerald-200'
                 : r.evalStatus === 'partial'
-                ? 'bg-amber-50/40 border-amber-200'
-                : r.evalStatus === 'pending_review'
-                ? 'bg-purple-50/40 border-purple-200'
-                : 'bg-red-50/40 border-red-200'
-            }`}>
+                  ? 'bg-amber-50/40 border-amber-200'
+                  : r.evalStatus === 'pending_review'
+                    ? 'bg-purple-50/40 border-purple-200'
+                    : 'bg-red-50/40 border-red-200'
+              }`}>
               <div class="flex justify-between items-center mb-2">
                 <span class="font-bold text-xs uppercase text-slate-600">Question {i + 1} ({r.type.replace('_', ' ')})</span>
-                <span class={`text-xs font-bold px-2 py-0.5 rounded ${
-                  r.evalStatus === 'correct'
+                <span class={`text-xs font-bold px-2 py-0.5 rounded ${r.evalStatus === 'correct'
                     ? 'bg-emerald-600 text-white'
                     : r.evalStatus === 'partial'
-                    ? 'bg-amber-600 text-white'
-                    : r.evalStatus === 'pending_review'
-                    ? 'bg-purple-600 text-white'
-                    : 'bg-red-600 text-white'
-                }`}>
+                      ? 'bg-amber-600 text-white'
+                      : r.evalStatus === 'pending_review'
+                        ? 'bg-purple-600 text-white'
+                        : 'bg-red-600 text-white'
+                  }`}>
                   {r.evalStatus === 'correct' && `✓ Correct (+${r.marks}/${r.maxMarks})`}
                   {r.evalStatus === 'partial' && `⚠️ Partial (+${r.marks}/${r.maxMarks})`}
                   {r.evalStatus === 'pending_review' && `⏳ Faculty Review Pending (+${r.marks}/${r.maxMarks})`}
@@ -3880,7 +3884,7 @@ app.post('/api/exams/:examId/submit', async (c) => {
               <div dir="auto" class={`font-bold text-slate-900 leading-relaxed mb-3 ${isRTLText(r.question) ? (isUrduText(r.question) ? 'font-urdu text-right text-lg' : 'font-arabic text-right text-base') : 'text-sm'}`}>
                 {renderRichText(r.question)}
               </div>
-              
+
               <div class="space-y-1.5 text-xs mb-3 bg-white p-3 rounded-xl border border-slate-200/60">
                 <p dir="auto" class={`text-slate-700 leading-relaxed ${isRTLText(r.studentAns) ? (isUrduText(r.studentAns) ? 'font-urdu text-right text-base' : 'font-arabic text-right text-sm') : ''}`}>
                   <strong class="text-slate-900">Your Answer:</strong> {r.studentAns}
@@ -4223,7 +4227,7 @@ app.get('/portal/lms/course/:courseId', async (c) => {
       ORDER BY cs.sort_order ASC, s.name ASC
     `).bind(courseId).all();
     lmsSubjects = sRes.results || [];
-  } catch {}
+  } catch { }
 
   return c.html(
     <Layout title={`Classroom: ${course.title} | Sharp Academy LMS`}>
@@ -4298,11 +4302,10 @@ app.get('/portal/lms/course/:courseId', async (c) => {
                   <input type="hidden" name="course_id" value={courseId} />
                   <input type="hidden" name="lesson_id" value={currentLesson.id} />
                   <input type="hidden" name="current_status" value={isCompleted ? "1" : "0"} />
-                  <button type="submit" class={`px-5 py-2.5 rounded-xl font-bold text-xs transition shadow-sm flex items-center gap-2 ${
-                    isCompleted 
-                      ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200" 
+                  <button type="submit" class={`px-5 py-2.5 rounded-xl font-bold text-xs transition shadow-sm flex items-center gap-2 ${isCompleted
+                      ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
                       : "bg-blue-600 hover:bg-blue-700 text-white"
-                  }`}>
+                    }`}>
                     <span>{isCompleted ? "✓ Completed" : "Mark as Completed"}</span>
                   </button>
                 </form>
@@ -4366,11 +4369,10 @@ app.get('/portal/lms/course/:courseId', async (c) => {
                         return (
                           <a
                             href={`/portal/lms/course/${courseId}?lesson=${l.id}`}
-                            class={`block p-2.5 rounded-xl text-xs font-semibold transition ${
-                              isCurrent 
-                                ? "bg-blue-600 text-white shadow-sm" 
+                            class={`block p-2.5 rounded-xl text-xs font-semibold transition ${isCurrent
+                                ? "bg-blue-600 text-white shadow-sm"
                                 : "text-slate-700 hover:bg-slate-100"
-                            }`}
+                              }`}
                           >
                             <div class="flex items-center justify-between">
                               <span>{l.sort_order}. {l.title}</span>
@@ -4462,7 +4464,7 @@ app.get('/portal/exams', async (c) => {
 app.get('/admissions/upload', async (c) => {
   const regNo = c.req.query('reg') || '';
   const db = c.env.DB;
-  
+
   let reg: any = null;
   if (regNo) {
     reg = await db.prepare(`

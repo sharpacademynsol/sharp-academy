@@ -1238,6 +1238,7 @@ export default function NonVerbalSlicerModal({
   const targetBoxItem = useMemo(() => boxes.find((b) => b.role === "target"), [boxes]);
 
   const effectiveTargetSlot = useMemo(() => {
+    if (targetSlotIndex === -2) return -2; // None (No Target ?)
     if (targetSlotIndex >= 0 && targetSlotIndex <= problemBoxesList.length) {
       return targetSlotIndex;
     }
@@ -1313,8 +1314,7 @@ export default function NonVerbalSlicerModal({
       const optionsJson = JSON.stringify({
         sub_type: activePreset.subType,
         problem_images: problemFigures,
-        target_slot: effectiveTargetSlot,
-        target_placeholder: "?",
+        ...(effectiveTargetSlot >= 0 ? { target_slot: effectiveTargetSlot, target_placeholder: "?" } : {}),
         ...(useSlicedTargetImage && targetBoxUrl ? { target_image_url: targetBoxUrl } : {}),
         options: optionsList,
         ...(activePreset.matrixGrid ? { matrix_grid: activePreset.matrixGrid } : {})
@@ -1877,79 +1877,87 @@ export default function NonVerbalSlicerModal({
           {currentStep === 2 && (
             <div className="flex-1 flex flex-col overflow-hidden">
               
-              {/* Presets Bar & Action Controls */}
-              <div className="px-5 py-2.5 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2.5 shrink-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-bold text-slate-600 flex items-center gap-1">
-                    <Layers className="w-4 h-4 text-orange-600" />
-                    <span>Preset:</span>
-                  </span>
-
-                  <select
-                    value={selectedPresetId}
-                    onChange={(e) => handleSelectPreset(e.target.value)}
-                    className="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-orange-500"
-                  >
-                    {LAYOUT_PRESETS.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
+              {/* Presets Bar & Action Controls (Compact 2-Row Max) */}
+              <div className="px-4 py-2 border-b border-slate-200 bg-white space-y-1.5 shrink-0">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[11px] font-bold text-slate-600 flex items-center gap-1">
+                      <Layers className="w-3.5 h-3.5 text-orange-600" />
+                      <span>Preset:</span>
+                    </span>
+                    <select
+                      value={selectedPresetId}
+                      onChange={(e) => handleSelectPreset(e.target.value)}
+                      className="px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                    >
+                      {LAYOUT_PRESETS.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={handleAutoFitScan}
+                      className="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[11px] font-black flex items-center gap-1 shadow-2xs transition cursor-pointer"
+                      title="1-Click Auto-Fit: Generates 4 Problem figures on the left and 5 Option choices on the right perfectly aligned"
+                    >
+                      <Zap className="w-3 h-3 text-amber-600 fill-amber-500" />
+                      <span>Auto-Fit</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleAutoDetectGrid}
+                      className="px-2.5 py-1 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer"
+                    >
+                      <Sparkles className="w-3 h-3 text-blue-600" />
+                      <span>Auto-Detect</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleAlignRowBoxes}
+                      className="px-2 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-[11px] font-bold transition cursor-pointer"
+                      title="Align row heights and baseline"
+                    >
+                      Align H
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleAlignWidths}
+                      className="px-2 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-[11px] font-bold transition cursor-pointer"
+                      title="Equalize all figure box widths"
+                    >
+                      Align W
+                    </button>
+                  </div>
 
                   <button
                     type="button"
-                    onClick={handleAutoFitScan}
-                    className="px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-black flex items-center gap-1.5 shadow-xs transition cursor-pointer"
-                    title="1-Click Auto-Fit: Generates 4 Problem figures on the left and 5 Option choices on the right perfectly aligned"
+                    onClick={() => setCurrentStep(3)}
+                    className="px-4 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm active:scale-95 transition cursor-pointer shrink-0"
                   >
-                    <Zap className="w-3.5 h-3.5 text-amber-600 fill-amber-500" />
-                    <span>⚡ Auto-Fit Scan</span>
+                    <span>Next: Review &amp; Import</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </button>
+                </div>
 
-                  <button
-                    type="button"
-                    onClick={handleAutoDetectGrid}
-                    className="px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-bold flex items-center gap-1 transition cursor-pointer"
-                  >
-                    <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Auto-Detect Shapes</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleAlignRowBoxes}
-                    className="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition cursor-pointer"
-                    title="Align row heights and baseline"
-                  >
-                    Align Heights
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleAlignWidths}
-                    className="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition cursor-pointer"
-                    title="Equalize all figure box widths"
-                  >
-                    Align Widths
-                  </button>
-
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   {/* Draw Tool Mode Selector */}
-                  <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-xl border border-slate-200">
-                    <span className="text-[10px] font-bold text-slate-500 pl-2 pr-0.5">Drag to Draw:</span>
+                  <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200 flex-wrap">
+                    <span className="text-[10px] font-bold text-slate-500 pl-1.5 pr-0.5">Draw:</span>
                     <button
                       type="button"
                       onClick={() => {
                         setDrawToolMode("problem");
                         setActiveDrawingRole("problem");
                       }}
-                      className={`px-2 py-1 rounded-lg text-[10px] font-bold transition cursor-pointer ${
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold transition cursor-pointer ${
                         drawToolMode === "problem"
                           ? "bg-blue-600 text-white shadow-2xs"
                           : "text-slate-600 hover:bg-white"
                       }`}
                     >
-                      Problem Box
+                      Problem
                     </button>
                     <button
                       type="button"
@@ -1957,13 +1965,13 @@ export default function NonVerbalSlicerModal({
                         setDrawToolMode("option");
                         setActiveDrawingRole("option");
                       }}
-                      className={`px-2 py-1 rounded-lg text-[10px] font-bold transition cursor-pointer ${
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold transition cursor-pointer ${
                         drawToolMode === "option"
                           ? "bg-emerald-600 text-white shadow-2xs"
                           : "text-slate-600 hover:bg-white"
                       }`}
                     >
-                      Option Box
+                      Option
                     </button>
                     <button
                       type="button"
@@ -1971,7 +1979,7 @@ export default function NonVerbalSlicerModal({
                         setDrawToolMode("target");
                         setActiveDrawingRole("target");
                       }}
-                      className={`px-2 py-1 rounded-lg text-[10px] font-bold transition cursor-pointer ${
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold transition cursor-pointer ${
                         drawToolMode === "target"
                           ? "bg-amber-600 text-white shadow-2xs"
                           : "text-slate-600 hover:bg-white"
@@ -1982,7 +1990,7 @@ export default function NonVerbalSlicerModal({
                     <button
                       type="button"
                       onClick={() => setDrawToolMode("strip_problems")}
-                      className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold transition cursor-pointer flex items-center gap-1 ${
+                      className={`px-2 py-0.5 rounded text-[10px] font-extrabold transition cursor-pointer flex items-center gap-0.5 ${
                         drawToolMode === "strip_problems"
                           ? "bg-blue-600 text-white shadow-2xs"
                           : "text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200"
@@ -1990,12 +1998,12 @@ export default function NonVerbalSlicerModal({
                       title="Draw 1 rectangle over all problem figures: automatically splits into 4 figures upon mouse release"
                     >
                       <Zap className="w-2.5 h-2.5" />
-                      <span>⚡ Strip ➔ 4 Problems</span>
+                      <span>Strip ➔ 4P</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setDrawToolMode("strip_options")}
-                      className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold transition cursor-pointer flex items-center gap-1 ${
+                      className={`px-2 py-0.5 rounded text-[10px] font-extrabold transition cursor-pointer flex items-center gap-0.5 ${
                         drawToolMode === "strip_options"
                           ? "bg-emerald-600 text-white shadow-2xs"
                           : "text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200"
@@ -2003,51 +2011,42 @@ export default function NonVerbalSlicerModal({
                       title="Draw 1 rectangle over all option figures: automatically splits into 5 option figures (A-E) upon mouse release"
                     >
                       <Zap className="w-2.5 h-2.5" />
-                      <span>⚡ Strip ➔ 5 Options</span>
+                      <span>Strip ➔ 5O</span>
                     </button>
                   </div>
-                </div>
 
-                <div className="flex items-center gap-2 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() => handleAddBox("problem")}
-                    className="px-2.5 py-1.5 rounded-xl border border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100 text-xs font-bold flex items-center gap-1 shadow-2xs cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> + Problem
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAddBox("option")}
-                    className="px-2.5 py-1.5 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold flex items-center gap-1 shadow-2xs cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> + Option
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAddBox("target")}
-                    className="px-2.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100 text-xs font-bold flex items-center gap-1 shadow-2xs cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> + Target (?)
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleClearAllBoxes}
-                    className="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:bg-rose-50 hover:border-rose-300 text-slate-500 hover:text-rose-700 text-xs font-bold transition flex items-center gap-1 cursor-pointer"
-                    title="Clear all boxes to draw freeform"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" /> Clear All
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setCurrentStep(3)}
-                    className="ml-2 px-5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-md active:scale-95 transition cursor-pointer"
-                  >
-                    <span>Next: Review & Import</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
+                  {/* Quick Add & Clear */}
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => handleAddBox("problem")}
+                      className="px-2 py-1 rounded-lg border border-blue-300 bg-blue-50 text-blue-700 hover:bg-blue-100 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" /> Problem
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleAddBox("option")}
+                      className="px-2 py-1 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" /> Option
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleAddBox("target")}
+                      className="px-2 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" /> Target (?)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleClearAllBoxes}
+                      className="px-2 py-1 rounded-lg border border-slate-200 hover:bg-rose-50 hover:border-rose-300 text-slate-500 hover:text-rose-700 text-[11px] font-bold transition flex items-center gap-1 cursor-pointer"
+                      title="Clear all boxes to draw freeform"
+                    >
+                      <Trash2 className="w-3 h-3" /> Clear
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -2280,39 +2279,37 @@ export default function NonVerbalSlicerModal({
                   </div>
 
                   {/* Center: Numeric Position (X, Y) & Dimensions (W, H) */}
-                  <div className="flex items-center gap-3 flex-wrap">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     {/* Position X & Y */}
-                    <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-slate-200 shadow-2xs">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase">Position:</span>
-                      <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-700">
-                        <span>X:</span>
+                    <div className="flex items-center gap-1 bg-white px-2 py-0.5 rounded-lg border border-slate-200 shadow-2xs">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase">Pos:</span>
+                      <label className="flex items-center gap-0.5 text-[10px] font-semibold text-slate-700">
+                        <span>X</span>
                         <input
                           type="number"
                           min="0"
                           value={selectedBox.x}
                           onChange={(e) => handleUpdateSelectedBox({ x: Math.max(0, Number(e.target.value)) })}
-                          className="w-14 px-1 py-0.5 rounded border border-slate-300 font-mono text-xs font-bold text-slate-800 text-center focus:outline-none focus:ring-1 focus:ring-orange-500"
+                          className="w-11 px-1 py-0.5 rounded border border-slate-300 font-mono text-[11px] font-bold text-slate-800 text-center focus:outline-none focus:ring-1 focus:ring-orange-500"
                         />
-                        <span className="text-[10px] text-slate-400">px</span>
                       </label>
-                      <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-700">
-                        <span>Y:</span>
+                      <label className="flex items-center gap-0.5 text-[10px] font-semibold text-slate-700">
+                        <span>Y</span>
                         <input
                           type="number"
                           min="0"
                           value={selectedBox.y}
                           onChange={(e) => handleUpdateSelectedBox({ y: Math.max(0, Number(e.target.value)) })}
-                          className="w-14 px-1 py-0.5 rounded border border-slate-300 font-mono text-xs font-bold text-slate-800 text-center focus:outline-none focus:ring-1 focus:ring-orange-500"
+                          className="w-11 px-1 py-0.5 rounded border border-slate-300 font-mono text-[11px] font-bold text-slate-800 text-center focus:outline-none focus:ring-1 focus:ring-orange-500"
                         />
-                        <span className="text-[10px] text-slate-400">px</span>
                       </label>
 
                       {/* Directional Nudge Buttons */}
-                      <div className="flex items-center gap-0.5 border-l border-slate-200 pl-1.5 ml-1">
+                      <div className="flex items-center gap-0.5 border-l border-slate-200 pl-1">
                         <button
                           type="button"
                           onClick={() => handleNudgeSelectedBox(-2, 0)}
-                          className="w-5 h-5 rounded hover:bg-slate-100 flex items-center justify-center text-slate-600 font-bold cursor-pointer"
+                          className="w-4 h-4 rounded hover:bg-slate-100 flex items-center justify-center text-[10px] text-slate-600 font-bold cursor-pointer"
                           title="Nudge Left 2px (or use Left Arrow)"
                         >
                           ←
@@ -2321,7 +2318,7 @@ export default function NonVerbalSlicerModal({
                           <button
                             type="button"
                             onClick={() => handleNudgeSelectedBox(0, -2)}
-                            className="w-5 h-2.5 rounded hover:bg-slate-100 flex items-center justify-center text-[8px] text-slate-600 font-bold cursor-pointer"
+                            className="w-4 h-2 rounded hover:bg-slate-100 flex items-center justify-center text-[7px] text-slate-600 font-bold cursor-pointer"
                             title="Nudge Up 2px"
                           >
                             ▲
@@ -2329,7 +2326,7 @@ export default function NonVerbalSlicerModal({
                           <button
                             type="button"
                             onClick={() => handleNudgeSelectedBox(0, 2)}
-                            className="w-5 h-2.5 rounded hover:bg-slate-100 flex items-center justify-center text-[8px] text-slate-600 font-bold cursor-pointer"
+                            className="w-4 h-2 rounded hover:bg-slate-100 flex items-center justify-center text-[7px] text-slate-600 font-bold cursor-pointer"
                             title="Nudge Down 2px"
                           >
                             ▼
@@ -2338,7 +2335,7 @@ export default function NonVerbalSlicerModal({
                         <button
                           type="button"
                           onClick={() => handleNudgeSelectedBox(2, 0)}
-                          className="w-5 h-5 rounded hover:bg-slate-100 flex items-center justify-center text-slate-600 font-bold cursor-pointer"
+                          className="w-4 h-4 rounded hover:bg-slate-100 flex items-center justify-center text-[10px] text-slate-600 font-bold cursor-pointer"
                           title="Nudge Right 2px (or use Right Arrow)"
                         >
                           →
@@ -2347,26 +2344,24 @@ export default function NonVerbalSlicerModal({
                     </div>
 
                     {/* Dimensions W & H */}
-                    <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-xl border border-slate-200 shadow-2xs">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase">Dimensions:</span>
-                      <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-700">
-                        <span className="text-orange-600 font-bold">W:</span>
+                    <div className="flex items-center gap-1 bg-white px-2 py-0.5 rounded-lg border border-slate-200 shadow-2xs">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase">Size:</span>
+                      <label className="flex items-center gap-0.5 text-[10px] font-semibold text-slate-700">
+                        <span className="text-orange-600 font-bold">W</span>
                         <input
                           type="number"
                           min="10"
                           value={selectedBox.w}
                           onChange={(e) => handleUpdateSelectedBox({ w: Math.max(10, Number(e.target.value)) })}
-                          className="w-14 px-1 py-0.5 rounded border border-slate-300 font-mono text-xs font-bold text-slate-800 text-center focus:outline-none focus:ring-1 focus:ring-orange-500"
+                          className="w-11 px-1 py-0.5 rounded border border-slate-300 font-mono text-[11px] font-bold text-slate-800 text-center focus:outline-none focus:ring-1 focus:ring-orange-500"
                         />
-                        <span className="text-[10px] text-slate-400">px</span>
                       </label>
 
-                      {/* W Quick Stepper */}
                       <div className="flex items-center gap-0.5">
                         <button
                           type="button"
                           onClick={() => handleResizeSelectedBox(-5, 0)}
-                          className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-600 cursor-pointer"
+                          className="px-1 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[9px] font-bold text-slate-600 cursor-pointer"
                           title="Decrease Width by 5px"
                         >
                           -5
@@ -2374,33 +2369,31 @@ export default function NonVerbalSlicerModal({
                         <button
                           type="button"
                           onClick={() => handleResizeSelectedBox(5, 0)}
-                          className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-600 cursor-pointer"
+                          className="px-1 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[9px] font-bold text-slate-600 cursor-pointer"
                           title="Increase Width by 5px"
                         >
                           +5
                         </button>
                       </div>
 
-                      <span className="text-slate-300 font-bold">×</span>
+                      <span className="text-slate-300 font-bold text-xs">×</span>
 
-                      <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-700">
-                        <span className="text-orange-600 font-bold">H:</span>
+                      <label className="flex items-center gap-0.5 text-[10px] font-semibold text-slate-700">
+                        <span className="text-orange-600 font-bold">H</span>
                         <input
                           type="number"
                           min="10"
                           value={selectedBox.h}
                           onChange={(e) => handleUpdateSelectedBox({ h: Math.max(10, Number(e.target.value)) })}
-                          className="w-14 px-1 py-0.5 rounded border border-slate-300 font-mono text-xs font-bold text-slate-800 text-center focus:outline-none focus:ring-1 focus:ring-orange-500"
+                          className="w-11 px-1 py-0.5 rounded border border-slate-300 font-mono text-[11px] font-bold text-slate-800 text-center focus:outline-none focus:ring-1 focus:ring-orange-500"
                         />
-                        <span className="text-[10px] text-slate-400">px</span>
                       </label>
 
-                      {/* H Quick Stepper */}
                       <div className="flex items-center gap-0.5">
                         <button
                           type="button"
                           onClick={() => handleResizeSelectedBox(0, -5)}
-                          className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-600 cursor-pointer"
+                          className="px-1 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[9px] font-bold text-slate-600 cursor-pointer"
                           title="Decrease Height by 5px"
                         >
                           -5
@@ -2408,7 +2401,7 @@ export default function NonVerbalSlicerModal({
                         <button
                           type="button"
                           onClick={() => handleResizeSelectedBox(0, 5)}
-                          className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-600 cursor-pointer"
+                          className="px-1 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[9px] font-bold text-slate-600 cursor-pointer"
                           title="Increase Height by 5px"
                         >
                           +5
@@ -2418,25 +2411,25 @@ export default function NonVerbalSlicerModal({
                       <button
                         type="button"
                         onClick={handleMakeSquare}
-                        className="ml-1 px-2 py-0.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[10px] font-bold text-slate-700 flex items-center gap-1 cursor-pointer"
+                        className="px-1.5 py-0.5 rounded border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[10px] font-bold text-slate-700 flex items-center gap-0.5 cursor-pointer"
                         title="Force 1:1 Square"
                       >
-                        <Crop className="w-3 h-3 text-orange-600" />
-                        <span>1:1 Sq</span>
+                        <Crop className="w-2.5 h-2.5 text-orange-600" />
+                        <span>1:1</span>
                       </button>
                     </div>
                   </div>
 
                   {/* Right: Bulk Size Propagator Buttons */}
-                  <div className="flex items-center gap-1.5 flex-wrap">
+                  <div className="flex items-center gap-1 flex-wrap">
                     {selectedBox.role === "problem" && (
                       <button
                         type="button"
                         onClick={() => handleApplySizeToRole("problem")}
-                        className="px-2.5 py-1 rounded-xl border border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold text-[11px] shadow-2xs transition cursor-pointer"
+                        className="px-2 py-1 rounded-lg border border-blue-300 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold text-[10px] shadow-2xs transition cursor-pointer whitespace-nowrap"
                         title={`Apply ${selectedBox.w}×${selectedBox.h}px to all Problem figures`}
                       >
-                        Apply W×H to All Problems
+                        W×H → All P
                       </button>
                     )}
 
@@ -2444,20 +2437,20 @@ export default function NonVerbalSlicerModal({
                       <button
                         type="button"
                         onClick={() => handleApplySizeToRole("option")}
-                        className="px-2.5 py-1 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[11px] shadow-2xs transition cursor-pointer"
+                        className="px-2 py-1 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[10px] shadow-2xs transition cursor-pointer whitespace-nowrap"
                         title={`Apply ${selectedBox.w}×${selectedBox.h}px to all Option choices`}
                       >
-                        Apply W×H to All Options
+                        W×H → All O
                       </button>
                     )}
 
                     <button
                       type="button"
                       onClick={handleApplySizeToAll}
-                      className="px-2.5 py-1 rounded-xl border border-orange-300 bg-orange-50 hover:bg-orange-100 text-orange-800 font-bold text-[11px] shadow-2xs transition cursor-pointer"
+                      className="px-2 py-1 rounded-lg border border-orange-300 bg-orange-50 hover:bg-orange-100 text-orange-800 font-bold text-[10px] shadow-2xs transition cursor-pointer whitespace-nowrap"
                       title={`Apply ${selectedBox.w}×${selectedBox.h}px to ALL boxes on canvas`}
                     >
-                      Apply W×H to All ({boxes.length})
+                      W×H → All ({boxes.length})
                     </button>
 
                     <button
@@ -2590,8 +2583,8 @@ export default function NonVerbalSlicerModal({
                   </div>
                 </div>
 
-                {/* Canvas Viewport */}
-                <div className="flex-1 overflow-auto p-4 flex items-center justify-center">
+                {/* Canvas Viewport (Maximized Vertical Height) */}
+                <div className="flex-1 min-h-[300px] overflow-auto p-2.5 flex items-center justify-center">
                   <div
                     className={`relative border-2 border-slate-300 rounded-2xl shadow-xl bg-white select-none transition-all ${
                       canvasViewMode === "fit" ? "w-full max-w-full" : "w-auto max-w-none"
@@ -2609,7 +2602,7 @@ export default function NonVerbalSlicerModal({
                             : `${Math.round((enhancedCanvasRef.current?.width || 1000) * zoomLevel)}px`,
                         maxWidth: canvasViewMode === "fit" ? "100%" : "none",
                         height: "auto",
-                        maxHeight: canvasViewMode === "fit" ? "54vh" : "none",
+                        maxHeight: canvasViewMode === "fit" ? "66vh" : "none",
                         cursor:
                           dragState.type === "move"
                             ? "grabbing"
@@ -2621,30 +2614,29 @@ export default function NonVerbalSlicerModal({
                   </div>
                 </div>
 
-                {/* Bottom Sliced Figures Real-Time Strip */}
-                <div className="h-36 bg-white border-t border-slate-200 px-5 py-2 flex flex-col justify-between shrink-0 shadow-lg">
-                  <div className="flex items-center justify-between text-xs pb-1 border-b border-slate-100">
+                {/* Bottom Sliced Figures Real-Time Strip (Compact) */}
+                <div className="h-24 bg-white border-t border-slate-200 px-4 py-1.5 flex flex-col justify-between shrink-0 shadow-lg">
+                  <div className="flex items-center justify-between text-[11px] pb-0.5 border-b border-slate-100">
                     <span className="font-bold text-slate-700 flex items-center gap-1.5">
-                      <Scissors className="w-3.5 h-3.5 text-orange-600" />
-                      <span>Live Normalized Figures Strip ({slicedThumbnails.length} extracted):</span>
+                      <Scissors className="w-3 h-3 text-orange-600" />
+                      <span>Live Normalized Figures ({slicedThumbnails.length} extracted):</span>
                     </span>
-                    <span className="text-[11px] text-slate-400">
-                      Auto-trimmed to pure white 1:1 square framing with {enhConfig.paddingPercent}% margin padding
+                    <span className="text-[10px] text-slate-400">
+                      1:1 square framing • {enhConfig.paddingPercent}% padding
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-3 overflow-x-auto py-1">
+                  <div className="flex items-center gap-2 overflow-x-auto py-0.5">
                     {slicedThumbnails.map((th) => (
                       <div
                         key={th.id}
                         onClick={() => setSelectedBoxId(th.id)}
-                        className={`group relative flex flex-col items-center p-1.5 rounded-xl border transition shrink-0 cursor-pointer ${
+                        className={`group relative flex items-center gap-1.5 px-2 py-1 rounded-lg border transition shrink-0 cursor-pointer ${
                           selectedBoxId === th.id
-                            ? "border-orange-500 bg-orange-50/50 shadow-sm ring-2 ring-orange-400/30"
+                            ? "border-orange-500 bg-orange-50/50 shadow-sm ring-1 ring-orange-400/40"
                             : "border-slate-200 bg-slate-50 hover:bg-white"
                         }`}
                       >
-                        {/* Instant delete ✕ button on hover */}
                         <button
                           type="button"
                           onClick={(e) => {
@@ -2652,26 +2644,12 @@ export default function NonVerbalSlicerModal({
                             setBoxes((prev) => reindexBoxes(prev.filter((b) => b.id !== th.id)));
                             if (selectedBoxId === th.id) setSelectedBoxId(null);
                           }}
-                          className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-500 text-white flex items-center justify-center text-[10px] font-bold opacity-0 group-hover:opacity-100 transition-opacity shadow-xs hover:bg-rose-600 cursor-pointer z-10"
+                          className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-rose-500 text-white flex items-center justify-center text-[9px] font-bold opacity-0 group-hover:opacity-100 transition-opacity shadow-xs hover:bg-rose-600 cursor-pointer z-10"
                           title="Delete this sliced box"
                         >
                           ✕
                         </button>
-
-                        <div className="flex items-center gap-1 mb-1">
-                          <span
-                            className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
-                              th.role === "problem"
-                                ? "bg-blue-100 text-blue-800"
-                                : th.role === "target"
-                                ? "bg-amber-100 text-amber-800"
-                                : "bg-emerald-100 text-emerald-800"
-                            }`}
-                          >
-                            {th.label}
-                          </span>
-                        </div>
-                        <div className="w-14 h-14 rounded-lg bg-white border border-slate-200 p-0.5 flex items-center justify-center shadow-2xs">
+                        <div className="w-10 h-10 rounded bg-white border border-slate-200 p-0.5 flex items-center justify-center shrink-0">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={th.dataUrl}
@@ -2679,6 +2657,17 @@ export default function NonVerbalSlicerModal({
                             className="max-h-full max-w-full object-contain"
                           />
                         </div>
+                        <span
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded whitespace-nowrap ${
+                            th.role === "problem"
+                              ? "bg-blue-100 text-blue-800"
+                              : th.role === "target"
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-emerald-100 text-emerald-800"
+                          }`}
+                        >
+                          {th.label}
+                        </span>
                       </div>
                     ))}
                   </div>
@@ -2736,6 +2725,7 @@ export default function NonVerbalSlicerModal({
                             onChange={(e) => setTargetSlotIndex(Number(e.target.value))}
                             className="px-2.5 py-1 rounded-lg border border-amber-300 bg-white text-xs font-bold text-amber-900 shadow-2xs focus:ring-1 focus:ring-orange-500 cursor-pointer"
                           >
+                            <option value={-2}>None (No Target ?)</option>
                             <option value={problemBoxesList.length}>At End (Slot {problemBoxesList.length + 1})</option>
                             {problemBoxesList.map((_, pIdx) => (
                               <option key={pIdx} value={pIdx}>
@@ -2748,7 +2738,7 @@ export default function NonVerbalSlicerModal({
 
                       <div className="flex items-center gap-2 overflow-x-auto pb-2 pt-1">
                         {Array.from({ length: problemBoxesList.length + 1 }).map((_, slotIdx) => {
-                          const isTargetHere = slotIdx === effectiveTargetSlot;
+                          const isTargetHere = effectiveTargetSlot >= 0 && slotIdx === effectiveTargetSlot;
                           const probBox = slotIdx < problemBoxesList.length ? problemBoxesList[slotIdx] : null;
                           const probTh = probBox ? slicedThumbnails.find((t) => t.id === probBox.id) : null;
                           const targetTh = targetBoxItem ? slicedThumbnails.find((t) => t.id === targetBoxItem.id) : null;
