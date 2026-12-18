@@ -26,7 +26,8 @@ import {
   BUILTIN_VERBAL_SUBTYPES,
   BUILTIN_NON_VERBAL_SUBTYPES,
   BUILTIN_DIRECTION_GROUPS,
-  QuestionDirectionGroup
+  QuestionDirectionGroup,
+  QuestionSubtype
 } from "@/lib/dynamicSubtypes";
 
 const TEMPLATE_TYPES = [
@@ -88,6 +89,8 @@ export default function BulkImportModal({
   );
   const [defaultSubType, setDefaultSubType] = useState<string>("");
   const [defaultGroupCode, setDefaultGroupCode] = useState<string>("");
+  const [verbalSubtypes, setVerbalSubtypes] = useState<QuestionSubtype[]>(BUILTIN_VERBAL_SUBTYPES);
+  const [nonVerbalSubtypes, setNonVerbalSubtypes] = useState<QuestionSubtype[]>(BUILTIN_NON_VERBAL_SUBTYPES);
   const [directionGroups, setDirectionGroups] = useState<QuestionDirectionGroup[]>(BUILTIN_DIRECTION_GROUPS);
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>(
     subjects[0]?.id ? String(subjects[0].id) : ""
@@ -123,6 +126,17 @@ export default function BulkImportModal({
           }
         })
         .catch(() => {});
+      fetch("/api/admin/question-types")
+        .then((r) => r.json())
+        .then((d: any) => {
+          if (d?.success && Array.isArray(d.types)) {
+            const vr = d.types.find((t: any) => t.code === "verbal_reasoning");
+            const nv = d.types.find((t: any) => t.code === "non_verbal");
+            if (Array.isArray(vr?.subtypes) && vr.subtypes.length > 0) setVerbalSubtypes(vr.subtypes);
+            if (Array.isArray(nv?.subtypes) && nv.subtypes.length > 0) setNonVerbalSubtypes(nv.subtypes);
+          }
+        })
+        .catch(() => {});
     }
   }, [defaultType, isOpen]);
 
@@ -133,7 +147,13 @@ export default function BulkImportModal({
 
   // Download Excel Template
   const handleDownloadTemplate = () => {
-    const wb = generateQuestionBankTemplate(selectedType, courses, courses[0]?.id ? String(courses[0].id) : "1");
+    const wb = generateQuestionBankTemplate(
+      selectedType,
+      courses,
+      courses[0]?.id ? String(courses[0].id) : "1",
+      defaultSubType || undefined,
+      defaultGroupCode || undefined
+    );
     const filename = `question_bank_template_${selectedType}.xlsx`;
     XLSX.writeFile(wb, filename);
   };
@@ -146,14 +166,15 @@ export default function BulkImportModal({
             {
               question_type: "verbal_reasoning",
               sub_type: defaultSubType || "analogy_tests",
-              question_text: "Doctor is to Hospital as Teacher is to [ ? ].",
-              question_text_ur: "ڈاکٹر کا تعلق ہسپتال سے ہے تو استاد کا تعلق کس سے ہوگا؟",
+              group_code: defaultGroupCode || "analogy_standard",
+              question_text: "Doctor : Hospital :: Teacher : ?",
+              question_text_ur: "ڈاکٹر : ہسپتال :: استاد : ؟",
               options: ["Court", "School", "Bank", "Factory"],
               correct_answer: "2",
               explanation: "A doctor works in a hospital; a teacher works in a school.",
               explanation_ur: "ڈاکٹر ہسپتال میں کام کرتا ہے اور استاد اسکول میں پڑھاتا ہے۔",
               difficulty: "easy",
-              marks: 1
+              marks: 10
             }
           ]
         : selectedType === "non_verbal"
@@ -161,6 +182,7 @@ export default function BulkImportModal({
             {
               question_type: "non_verbal",
               sub_type: defaultSubType || "completion_of_series",
+              group_code: defaultGroupCode || "series_type1",
               question_text: "Examine the sequence below from left to right. Which figure replaces (?)?",
               question_text_ur: "نیچے دی گئی شکلوں کے تسلسل پر غور کریں۔ سوالیہ نشان (؟) کی جگہ کون سی شکل آئے گی؟",
               problem_images: ["/uploads/shapes/fig1.png", "/uploads/shapes/fig2.png"],
@@ -170,6 +192,7 @@ export default function BulkImportModal({
               ],
               correct_answer: "1",
               explanation: "Each figure rotates 45 degrees clockwise.",
+              explanation_ur: "ہر شکل گھڑی کی سمت 45 ڈگری گھومتی ہے۔",
               difficulty: "medium",
               marks: 10
             }
@@ -592,11 +615,11 @@ export default function BulkImportModal({
                     >
                       <option value="">Use subtype from file (Auto)</option>
                       {(selectedType === "verbal_reasoning"
-                        ? BUILTIN_VERBAL_SUBTYPES
-                        : BUILTIN_NON_VERBAL_SUBTYPES
+                        ? verbalSubtypes
+                        : nonVerbalSubtypes
                       ).map((st) => (
                         <option key={st.code} value={st.code}>
-                          {st.label} ({st.label_ur})
+                          {st.title || st.label} ({st.title_ur || st.label_ur})
                         </option>
                       ))}
                     </select>

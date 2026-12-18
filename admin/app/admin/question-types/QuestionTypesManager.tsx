@@ -192,6 +192,7 @@ export default function QuestionTypesManager({
 
   // Edit Subtype state
   const [editingSubId, setEditingSubId] = useState<number | null>(null);
+  const [editSubCode, setEditSubCode] = useState("");
   const [editSubLabel, setEditSubLabel] = useState("");
   const [editSubLabelUr, setEditSubLabelUr] = useState("");
   const [editSubDesc, setEditSubDesc] = useState("");
@@ -222,8 +223,13 @@ export default function QuestionTypesManager({
   const [groupHintUr, setGroupHintUr] = useState("");
   const [groupExPrompt, setGroupExPrompt] = useState("");
   const [groupExPromptUr, setGroupExPromptUr] = useState("");
-  const [groupExOptions, setGroupExOptions] = useState("");
-  const [groupExAnswer, setGroupExAnswer] = useState("");
+  const [groupExOptionList, setGroupExOptionList] = useState<Array<{ id: string; label: string; text: string }>>([
+    { id: "1", label: "A", text: "" },
+    { id: "2", label: "B", text: "" },
+    { id: "3", label: "C", text: "" },
+    { id: "4", label: "D", text: "" },
+  ]);
+  const [groupExCorrectId, setGroupExCorrectId] = useState<string>("1");
   const [groupExExplanation, setGroupExExplanation] = useState("");
   const [groupExExplanationUr, setGroupExExplanationUr] = useState("");
   const [groupExProblemImages, setGroupExProblemImages] = useState<string[]>([]);
@@ -247,8 +253,13 @@ export default function QuestionTypesManager({
     setGroupHintUr("");
     setGroupExPrompt("");
     setGroupExPromptUr("");
-    setGroupExOptions("");
-    setGroupExAnswer("");
+    setGroupExOptionList([
+      { id: "1", label: "A", text: "" },
+      { id: "2", label: "B", text: "" },
+      { id: "3", label: "C", text: "" },
+      { id: "4", label: "D", text: "" },
+    ]);
+    setGroupExCorrectId("1");
     setGroupExExplanation("");
     setGroupExExplanationUr("");
     setGroupExProblemImages([]);
@@ -287,14 +298,37 @@ export default function QuestionTypesManager({
         ? ex.problem_sequence
         : imagesToSequence(pImgs)
     );
-    setGroupExOptions(
+    const parsedTextOpts: Array<{ id: string; label: string; text: string }> =
       visualOpts.length > 0
-        ? ""
+        ? []
         : Array.isArray(ex.options)
-        ? ex.options.map((o: any) => (typeof o === "string" ? o : o?.text || o?.label || "")).filter(Boolean).join(", ")
-        : ""
-    );
-    setGroupExAnswer(ex.answer || "");
+        ? ex.options.map((o: any, idx: number) => ({
+            id: String(o?.id || idx + 1),
+            label: String(o?.label || String.fromCharCode(65 + idx)),
+            text: typeof o === "string" ? o : String(o?.text ?? o?.label ?? ""),
+          }))
+        : [];
+    while (parsedTextOpts.length < 4 && visualOpts.length === 0) {
+      const idx = parsedTextOpts.length;
+      parsedTextOpts.push({ id: String(idx + 1), label: String.fromCharCode(65 + idx), text: "" });
+    }
+    setGroupExOptionList(parsedTextOpts);
+
+    const ansRaw = String(ex.correct_answer || ex.answer || "").trim().toLowerCase();
+    const activeOptsForMatch = visualOpts.length > 0 ? visualOpts : parsedTextOpts;
+    const matchedOpt = activeOptsForMatch.find((o: any) => {
+      if (ex.correct_answer && String(o.id) === String(ex.correct_answer)) return true;
+      const t = String(o.text || "").trim().toLowerCase();
+      const lbl = String(o.label || "").trim().toLowerCase();
+      return (
+        (t && t === ansRaw) ||
+        ansRaw === lbl ||
+        ansRaw === `(${lbl})` ||
+        ansRaw === `option ${lbl}` ||
+        ansRaw.startsWith(`(${lbl}) `)
+      );
+    });
+    setGroupExCorrectId(matchedOpt ? String(matchedOpt.id) : String(activeOptsForMatch[0]?.id || "1"));
     setGroupExExplanation(ex.explanation || "");
     setGroupExExplanationUr(ex.explanation_ur || "");
     setGroupRequiresStem(g.requires_stem !== 0);
@@ -310,22 +344,29 @@ export default function QuestionTypesManager({
         .filter((item): item is Extract<ProblemSequenceItem, { kind: "image" }> => item.kind === "image")
         .map((item) => item.image_url);
       const effectiveProblemImages = seqImages.length > 0 ? seqImages : groupExProblemImages;
+      const filledTextOpts = groupExOptionList
+        .map((o, idx) => ({
+          id: String(idx + 1),
+          label: o.label || String.fromCharCode(65 + idx),
+          text: o.text.trim(),
+        }))
+        .filter((o) => o.text.length > 0);
       const hasVisualExample = effectiveProblemImages.length > 0 || groupExProblemSequence.length > 0 || groupExVisualOptions.length > 0;
+      const activeOptsForAnswer = groupExVisualOptions.length > 0 ? groupExVisualOptions : filledTextOpts;
+      const chosenOpt = activeOptsForAnswer.find((o: any) => String(o.id) === String(groupExCorrectId)) || activeOptsForAnswer[0];
+      const computedAnswer = chosenOpt
+        ? (chosenOpt.text ? String(chosenOpt.text) : `(${chosenOpt.label}) Option ${chosenOpt.label}`)
+        : "";
       const exampleObj =
-        groupExPrompt.trim() || groupExPromptUr.trim() || groupExOptions.trim() || groupExAnswer.trim() || hasVisualExample
+        groupExPrompt.trim() || groupExPromptUr.trim() || filledTextOpts.length > 0 || groupExExplanation.trim() || hasVisualExample
           ? {
               prompt: groupExPrompt.trim(),
               ...(groupExPromptUr.trim() ? { prompt_ur: groupExPromptUr.trim() } : {}),
               ...(effectiveProblemImages.length > 0 ? { problem_images: effectiveProblemImages } : {}),
               ...(groupExProblemSequence.length > 0 ? { problem_sequence: groupExProblemSequence } : {}),
-              options:
-                groupExVisualOptions.length > 0
-                  ? groupExVisualOptions
-                  : groupExOptions
-                      .split(",")
-                      .map((s) => s.trim())
-                      .filter(Boolean),
-              answer: groupExAnswer.trim(),
+              options: groupExVisualOptions.length > 0 ? groupExVisualOptions : filledTextOpts,
+              correct_answer: chosenOpt ? String(chosenOpt.id) : groupExCorrectId,
+              answer: computedAnswer,
               explanation: groupExExplanation.trim(),
               ...(groupExExplanationUr.trim() ? { explanation_ur: groupExExplanationUr.trim() } : {}),
             }
@@ -366,7 +407,11 @@ export default function QuestionTypesManager({
   };
 
   const handleDeleteGroup = async (g: QuestionDirectionGroupNode) => {
-    if (!confirm(`Delete direction group "${g.title}"?`)) return;
+    const qCount = g.question_count || 0;
+    const msg = qCount > 0
+      ? `Direction group "${g.title}" has ${qCount} question(s) linked. Are you sure you want to delete this group?`
+      : `Delete direction group "${g.title}"?`;
+    if (!confirm(msg)) return;
     try {
       const res = await fetch(`/api/admin/question-groups?id=${g.id}`, { method: "DELETE" });
       const data = (await res.json()) as any;
@@ -532,6 +577,7 @@ export default function QuestionTypesManager({
 
   const startEditSubtype = (st: QuestionSubtypeNode) => {
     setEditingSubId(st.id);
+    setEditSubCode(st.code);
     setEditSubLabel(st.label);
     setEditSubLabelUr(st.label_ur || "");
     setEditSubDesc(st.description || "");
@@ -545,6 +591,7 @@ export default function QuestionTypesManager({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: st.id,
+          code: editSubCode.trim(),
           label: editSubLabel.trim(),
           label_ur: editSubLabelUr.trim(),
           description: editSubDesc.trim(),
@@ -1056,6 +1103,14 @@ export default function QuestionTypesManager({
                               <div className="flex flex-wrap items-center gap-2 flex-1">
                                 <input
                                   type="text"
+                                  value={editSubCode}
+                                  onChange={(e) => setEditSubCode(e.target.value)}
+                                  className="w-44 px-2.5 py-1.5 rounded-lg border border-teal-300 text-xs font-mono font-bold bg-white"
+                                  placeholder="sub_type_code"
+                                  title="Sub-Type Code Slug"
+                                />
+                                <input
+                                  type="text"
                                   value={editSubLabel}
                                   onChange={(e) => setEditSubLabel(e.target.value)}
                                   className="w-56 px-2.5 py-1.5 rounded-lg border border-teal-300 text-sm font-bold bg-white"
@@ -1326,16 +1381,14 @@ export default function QuestionTypesManager({
                                       >
                                         <Edit3 className="w-3.5 h-3.5" />
                                       </button>
-                                      {g.is_system === 0 && (
-                                        <button
-                                          type="button"
-                                          onClick={() => handleDeleteGroup(g)}
-                                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                                          title="Delete Direction Group"
-                                        >
-                                          <Trash2 className="w-3.5 h-3.5" />
-                                        </button>
-                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteGroup(g)}
+                                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                                        title="Delete Direction Group"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
                                     </div>
                                   </div>
                                 ))
@@ -1404,18 +1457,18 @@ export default function QuestionTypesManager({
               </div>
             </div>
 
-            {!editingGroup && (
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Code Slug (Optional)</label>
-                <input
-                  type="text"
-                  value={groupCode}
-                  onChange={(e) => setGroupCode(e.target.value)}
-                  placeholder="Auto-generated from title if blank"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"
-                />
-              </div>
-            )}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Code Slug {editingGroup ? "(Editable — updates linked questions)" : "(Optional)"}
+              </label>
+              <input
+                type="text"
+                value={groupCode}
+                onChange={(e) => setGroupCode(e.target.value)}
+                placeholder="Auto-generated from title if blank"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"
+              />
+            </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <div>
@@ -1517,8 +1570,8 @@ export default function QuestionTypesManager({
                     {groupExVisualOptions.map((opt, idx) => {
                       const optLabel = opt.label || String.fromCharCode(65 + idx);
                       const isCorrectOpt =
-                        groupExAnswer.toLowerCase().includes(`(${optLabel.toLowerCase()})`) ||
-                        groupExAnswer.toLowerCase().includes(`option ${optLabel.toLowerCase()}`);
+                        String(groupExCorrectId) === String(opt.id) ||
+                        String(groupExCorrectId).toLowerCase() === optLabel.toLowerCase();
                       return (
                         <div
                           key={opt.id || idx}
@@ -1544,18 +1597,18 @@ export default function QuestionTypesManager({
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="block text-[11px] font-bold text-slate-600 uppercase">Example Question / Prompt (English)</label>
-                  <input
-                    type="text"
+                  <textarea
+                    rows={2}
                     value={groupExPrompt}
                     onChange={(e) => setGroupExPrompt(e.target.value)}
-                    placeholder="e.g. Examine the sequence below from left to right..."
+                    placeholder="e.g. 4 : 16 :: 7 : ? or Examine the sequence below..."
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"
                   />
                 </div>
                 <div className="space-y-1">
                   <label className="block text-[11px] font-bold text-emerald-700 uppercase">Example Question / Prompt (Urdu — Optional)</label>
-                  <input
-                    type="text"
+                  <textarea
+                    rows={2}
                     dir="rtl"
                     value={groupExPromptUr}
                     onChange={(e) => setGroupExPromptUr(e.target.value)}
@@ -1564,28 +1617,107 @@ export default function QuestionTypesManager({
                   />
                 </div>
 
-                {groupExVisualOptions.length === 0 && (
-                  <div className="space-y-1">
-                    <label className="block text-[11px] font-bold text-slate-600 uppercase">Example Options (Comma-Separated)</label>
-                    <input
-                      type="text"
-                      value={groupExOptions}
-                      onChange={(e) => setGroupExOptions(e.target.value)}
-                      placeholder="e.g. there, three, wiser, sense"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"
-                    />
+                {groupExVisualOptions.length === 0 ? (
+                  <div className="lg:col-span-2 space-y-2 bg-white p-3.5 rounded-xl border border-teal-200">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wide">
+                        Example Answer Choices (Option A to {String.fromCharCode(64 + groupExOptionList.length)}):
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] text-teal-700 font-bold bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
+                          Click radio button to mark correct answer
+                        </span>
+                        {groupExOptionList.length < 5 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextIdx = groupExOptionList.length;
+                              setGroupExOptionList((prev) => [
+                                ...prev,
+                                { id: String(nextIdx + 1), label: String.fromCharCode(65 + nextIdx), text: "" },
+                              ]);
+                            }}
+                            className="text-[10px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded border border-emerald-200 cursor-pointer"
+                          >
+                            + Add Option
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {groupExOptionList.map((opt, oIdx) => {
+                        const isCorrect = String(groupExCorrectId) === String(opt.id);
+                        return (
+                          <div
+                            key={opt.id}
+                            className={`flex items-center gap-2 p-2 rounded-xl border transition ${
+                              isCorrect
+                                ? "bg-emerald-50/70 border-emerald-400 ring-1 ring-emerald-500/20"
+                                : "bg-slate-50/50 border-slate-200"
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="group_ex_correct"
+                              checked={isCorrect}
+                              onChange={() => setGroupExCorrectId(opt.id)}
+                              className="w-4 h-4 text-emerald-600 focus:ring-emerald-500 cursor-pointer shrink-0"
+                            />
+                            <span
+                              className={`w-6 h-6 rounded-full text-xs font-black flex items-center justify-center shrink-0 ${
+                                isCorrect ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-700"
+                              }`}
+                            >
+                              {opt.label}
+                            </span>
+                            <input
+                              type="text"
+                              value={opt.text}
+                              onChange={(e) => {
+                                const copy = [...groupExOptionList];
+                                copy[oIdx] = { ...copy[oIdx], text: e.target.value };
+                                setGroupExOptionList(copy);
+                              }}
+                              placeholder={`Option ${opt.label}`}
+                              className="flex-1 min-w-0 px-2.5 py-1.5 text-sm font-medium bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-teal-500"
+                            />
+                            {isCorrect && (
+                              <span className="text-[9px] font-black text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded uppercase shrink-0">
+                                Correct
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="lg:col-span-2 space-y-1">
+                    <label className="block text-[11px] font-bold text-emerald-700 uppercase">Correct Visual Option</label>
+                    <div className="flex flex-wrap gap-2">
+                      {groupExVisualOptions.map((vo) => (
+                        <label
+                          key={vo.id}
+                          className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${
+                            String(groupExCorrectId) === String(vo.id)
+                              ? "bg-emerald-50 border-emerald-400 text-emerald-800"
+                              : "bg-white border-slate-200 text-slate-700"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="group_ex_visual_correct"
+                            checked={String(groupExCorrectId) === String(vo.id)}
+                            onChange={() => setGroupExCorrectId(String(vo.id))}
+                            className="w-3.5 h-3.5 text-emerald-600"
+                          />
+                          <span>Option {vo.label}</span>
+                        </label>
+                      ))}
+                    </div>
                   </div>
                 )}
-                <div className={`${groupExVisualOptions.length > 0 ? "lg:col-span-2" : ""} space-y-1`}>
-                  <label className="block text-[11px] font-bold text-emerald-700 uppercase">Correct Option / Answer</label>
-                  <input
-                    type="text"
-                    value={groupExAnswer}
-                    onChange={(e) => setGroupExAnswer(e.target.value)}
-                    placeholder="e.g. (A) Option A or (d) sense"
-                    className="w-full px-3 py-2 rounded-xl border border-emerald-200 text-sm font-semibold bg-white"
-                  />
-                </div>
 
                 <div className="space-y-1">
                   <label className="block text-[11px] font-bold text-slate-600 uppercase">Solution / Explanation (English)</label>
@@ -1654,9 +1786,9 @@ export default function QuestionTypesManager({
           setGroupExVisualOptions(data.options || []);
           const matchedOpt = (data.options || []).find((o) => String(o.id) === String(data.correctAnswer));
           if (matchedOpt) {
-            setGroupExAnswer(`(${matchedOpt.label || matchedOpt.id}) ${matchedOpt.text || ""}`.trim());
+            setGroupExCorrectId(String(matchedOpt.id));
           } else if (data.correctAnswer) {
-            setGroupExAnswer(data.correctAnswer);
+            setGroupExCorrectId(String(data.correctAnswer));
           }
           if (data.questionText) {
             const parts = data.questionText.split(/\s+\/\s+|\n+/).map((s) => s.trim()).filter(Boolean);

@@ -26,6 +26,11 @@ export default async function SettingsPage() {
         );
       }
     }
+    const showUrduVal = formData.get("show_urdu_in_live_exam") ? "1" : "0";
+    await execute(
+      "INSERT INTO site_settings (key, value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT(key) DO UPDATE SET value = ?, updated_at = CURRENT_TIMESTAMP",
+      ["show_urdu_in_live_exam", showUrduVal, showUrduVal]
+    );
     revalidatePath("/admin/settings");
     revalidatePath("/admin/layout");
   }
@@ -123,6 +128,24 @@ export default async function SettingsPage() {
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">Main Campus Address</label>
                 <input type="text" name="address" defaultValue={settingsMap["address"] || "Main Campus, Gulberg III, Lahore, Pakistan"} className="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm" />
               </div>
+
+              <label className="flex items-center gap-3 p-3.5 rounded-2xl bg-teal-50/60 border border-teal-200/80 cursor-pointer">
+                <input
+                  type="checkbox"
+                  name="show_urdu_in_live_exam"
+                  value="1"
+                  defaultChecked={settingsMap["show_urdu_in_live_exam"] !== "0"}
+                  className="w-4 h-4 rounded text-teal-600 focus:ring-teal-500 cursor-pointer"
+                />
+                <div>
+                  <span className="text-xs font-bold text-teal-950 block">
+                    Show Urdu Question Statement in Live Exam / Test View
+                  </span>
+                  <span className="text-[11px] text-teal-700">
+                    Controls whether Urdu question statements are displayed alongside English during live exam previews and student tests.
+                  </span>
+                </div>
+              </label>
 
               <div className="pt-2">
                 <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-6 py-3 rounded-xl transition shadow-sm">

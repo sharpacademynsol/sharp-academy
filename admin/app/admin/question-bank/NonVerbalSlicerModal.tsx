@@ -196,6 +196,25 @@ export default function NonVerbalSlicerModal({
 
   // File Upload Reference
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const canvasViewportRef = useRef<HTMLDivElement | null>(null);
+  const [viewportSize, setViewportSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+
+  useEffect(() => {
+    if (currentStep !== 2) return;
+    const el = canvasViewportRef.current;
+    if (!el) return;
+    const updateSize = () => {
+      // Subtract padding (p-2 = 16px) and border (4px) so fitted canvas never overflows
+      setViewportSize({
+        w: Math.max(0, el.clientWidth - 20),
+        h: Math.max(0, el.clientHeight - 20),
+      });
+    };
+    updateSize();
+    const ro = new ResizeObserver(updateSize);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [currentStep, boxes.length]);
 
   // Active Layout Preset
   const activePreset = useMemo(() => {
@@ -1506,7 +1525,7 @@ export default function NonVerbalSlicerModal({
         {/* ======================================================== */}
         {/* BODY CONTAINER: STEP 1, 2, or 3                           */}
         {/* ======================================================== */}
-        <main className="flex-1 overflow-hidden flex flex-col">
+        <main className="flex-1 min-h-0 overflow-hidden flex flex-col">
           
           {/* ====================================================== */}
           {/* STEP 1: IMAGE CLEANUP, ADAPTIVE THRESHOLD & DESKEW     */}
@@ -1875,7 +1894,7 @@ export default function NonVerbalSlicerModal({
           {/* STEP 2: INTERACTIVE GRID & BOUNDING BOX SEGMENTATION   */}
           {/* ====================================================== */}
           {currentStep === 2 && (
-            <div className="flex-1 flex flex-col overflow-hidden">
+            <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
               
               {/* Presets Bar & Action Controls (Compact 2-Row Max) */}
               <div className="px-4 py-2 border-b border-slate-200 bg-white space-y-1.5 shrink-0">
@@ -2583,40 +2602,67 @@ export default function NonVerbalSlicerModal({
                   </div>
                 </div>
 
-                {/* Canvas Viewport (Maximized Vertical Height) */}
-                <div className="flex-1 min-h-[300px] overflow-auto p-2.5 flex items-center justify-center">
-                  <div
-                    className={`relative border-2 border-slate-300 rounded-2xl shadow-xl bg-white select-none transition-all ${
-                      canvasViewMode === "fit" ? "w-full max-w-full" : "w-auto max-w-none"
-                    }`}
-                  >
-                    <canvas
-                      ref={editorCanvasRef}
-                      onMouseDown={handleCanvasMouseDown}
-                      onMouseMove={handleCanvasHoverMove}
-                      className="block transition-all"
-                      style={{
-                        width:
-                          canvasViewMode === "fit"
-                            ? "100%"
-                            : `${Math.round((enhancedCanvasRef.current?.width || 1000) * zoomLevel)}px`,
-                        maxWidth: canvasViewMode === "fit" ? "100%" : "none",
-                        height: "auto",
-                        maxHeight: canvasViewMode === "fit" ? "66vh" : "none",
-                        cursor:
-                          dragState.type === "move"
-                            ? "grabbing"
-                            : dragState.type === "resize"
-                            ? "crosshair"
-                            : hoverCursor
-                      }}
-                    />
-                  </div>
+                {/* Canvas Viewport (Maximized Vertical Height, 100% Fit Without Clipping) */}
+                <div
+                  ref={canvasViewportRef}
+                  className={`flex-1 min-h-0 p-2 flex ${
+                    canvasViewMode === "fit"
+                      ? "overflow-hidden items-center justify-center"
+                      : "overflow-auto items-start justify-center"
+                  }`}
+                >
+                  {(() => {
+                    const srcW = enhancedCanvasRef.current?.width || 1000;
+                    const srcH = enhancedCanvasRef.current?.height || 700;
+                    let canvasStyle: React.CSSProperties;
+                    if (canvasViewMode === "fit") {
+                      if (viewportSize.w > 40 && viewportSize.h > 40) {
+                        const fitScale = Math.min(viewportSize.w / srcW, viewportSize.h / srcH);
+                        canvasStyle = {
+                          width: `${Math.max(120, Math.floor(srcW * fitScale))}px`,
+                          height: `${Math.max(80, Math.floor(srcH * fitScale))}px`,
+                        };
+                      } else {
+                        canvasStyle = {
+                          width: "auto",
+                          height: "auto",
+                          maxWidth: "100%",
+                          maxHeight: "100%",
+                        };
+                      }
+                    } else {
+                      canvasStyle = {
+                        width: `${Math.round(srcW * zoomLevel)}px`,
+                        height: `${Math.round(srcH * zoomLevel)}px`,
+                        maxWidth: "none",
+                        maxHeight: "none",
+                      };
+                    }
+                    return (
+                      <div className="relative border-2 border-slate-300 rounded-2xl shadow-xl bg-white select-none shrink-0">
+                        <canvas
+                          ref={editorCanvasRef}
+                          onMouseDown={handleCanvasMouseDown}
+                          onMouseMove={handleCanvasHoverMove}
+                          className="block rounded-[14px]"
+                          style={{
+                            ...canvasStyle,
+                            cursor:
+                              dragState.type === "move"
+                                ? "grabbing"
+                                : dragState.type === "resize"
+                                ? "crosshair"
+                                : hoverCursor,
+                          }}
+                        />
+                      </div>
+                    );
+                  })()}
                 </div>
 
-                {/* Bottom Sliced Figures Real-Time Strip (Compact) */}
-                <div className="h-24 bg-white border-t border-slate-200 px-4 py-1.5 flex flex-col justify-between shrink-0 shadow-lg">
-                  <div className="flex items-center justify-between text-[11px] pb-0.5 border-b border-slate-100">
+                {/* Bottom Sliced Figures Real-Time Strip */}
+                <div className="bg-white border-t border-slate-200 px-4 py-2 flex flex-col gap-1.5 shrink-0 shadow-lg">
+                  <div className="flex items-center justify-between text-[11px] pb-1 border-b border-slate-100">
                     <span className="font-bold text-slate-700 flex items-center gap-1.5">
                       <Scissors className="w-3 h-3 text-orange-600" />
                       <span>Live Normalized Figures ({slicedThumbnails.length} extracted):</span>
@@ -2626,7 +2672,7 @@ export default function NonVerbalSlicerModal({
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2 overflow-x-auto py-0.5">
+                  <div className="flex items-center gap-2 overflow-x-auto py-1">
                     {slicedThumbnails.map((th) => (
                       <div
                         key={th.id}

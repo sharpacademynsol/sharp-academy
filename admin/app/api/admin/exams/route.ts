@@ -119,6 +119,14 @@ export async function POST(req: NextRequest) {
         } else if (qType === "non_verbal") {
           optionsJson = JSON.stringify({
             sub_type: q.nv_sub_type || "series",
+            ...(q.group_code ? { group_code: q.group_code } : {}),
+            ...(q.group_title ? { group_title: q.group_title } : {}),
+            ...(q.group_title_ur ? { group_title_ur: q.group_title_ur } : {}),
+            ...(q.group_directions_en ? { group_directions_en: q.group_directions_en } : {}),
+            ...(q.group_directions_ur ? { group_directions_ur: q.group_directions_ur } : {}),
+            ...(q.group_example_json ? { group_example_json: q.group_example_json } : {}),
+            ...(q.show_group_directions !== undefined ? { show_group_directions: q.show_group_directions } : {}),
+            ...(q.show_group_example !== undefined ? { show_group_example: q.show_group_example } : {}),
             problem_images: Array.isArray(q.nv_problem_images) ? q.nv_problem_images : [],
             matrix_grid: q.nv_matrix_grid || "2x2",
             options: (q.nv_options || []).map((opt: any, oIdx: number) => ({
@@ -132,6 +140,13 @@ export async function POST(req: NextRequest) {
         } else if (qType === "verbal_reasoning") {
           optionsJson = JSON.stringify({
             sub_type: q.vr_sub_type || "analogy",
+            ...(q.group_code ? { group_code: q.group_code } : {}),
+            ...(q.group_title ? { group_title_ur: q.group_title_ur, group_title: q.group_title } : {}),
+            ...(q.group_directions_en ? { group_directions_en: q.group_directions_en } : {}),
+            ...(q.group_directions_ur ? { group_directions_ur: q.group_directions_ur } : {}),
+            ...(q.group_example_json ? { group_example_json: q.group_example_json } : {}),
+            ...(q.show_group_directions !== undefined ? { show_group_directions: q.show_group_directions } : {}),
+            ...(q.show_group_example !== undefined ? { show_group_example: q.show_group_example } : {}),
             pair1_left: q.vr_pair1_left || "",
             pair1_right: q.vr_pair1_right || "",
             pair2_left: q.vr_pair2_left || "",

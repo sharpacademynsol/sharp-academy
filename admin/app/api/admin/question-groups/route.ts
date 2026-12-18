@@ -23,12 +23,23 @@ export async function ensureDirectionGroupsTable() {
     );
   `);
 
+  await execute(`
+    CREATE TABLE IF NOT EXISTS question_direction_groups_deleted (
+      code TEXT PRIMARY KEY,
+      deleted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
   const existingRows = await query<{ code: string }>(`SELECT code FROM question_direction_groups`);
   const existingCodes = new Set(existingRows.map((r) => String(r.code).toLowerCase()));
 
+  const deletedRows = await query<{ code: string }>(`SELECT code FROM question_direction_groups_deleted`);
+  const deletedCodes = new Set(deletedRows.map((r) => String(r.code).toLowerCase()));
+
   for (let idx = 0; idx < BUILTIN_DIRECTION_GROUPS.length; idx++) {
     const g = BUILTIN_DIRECTION_GROUPS[idx];
-    if (!existingCodes.has(g.code.toLowerCase())) {
+    const codeLower = g.code.toLowerCase();
+    if (!existingCodes.has(codeLower) && !deletedCodes.has(codeLower)) {
       await execute(
         `INSERT OR IGNORE INTO question_direction_groups (
           parent_type, subtype_code, code, title, title_ur,
@@ -177,6 +188,8 @@ export async function POST(req: NextRequest) {
       ]
     );
 
+    await execute(`DELETE FROM question_direction_groups_deleted WHERE LOWER(code) = LOWER(?)`, [cleanCode]);
+
     const created = await query(`SELECT * FROM question_direction_groups WHERE id = ?`, [res.lastInsertRowid]);
     return NextResponse.json({ success: true, group: created[0] });
   } catch (err: any) {
@@ -195,6 +208,17 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Direction group id is required" }, { status: 400 });
     }
 
+    const currentRows = await query<any>(`SELECT * FROM question_direction_groups WHERE id = ?`, [id]);
+    const current = currentRows[0];
+    if (!current) {
+      return NextResponse.json({ error: "Direction group not found" }, { status: 404 });
+    }
+
+    const rawCode = body.code !== undefined ? String(body.code || "").trim() : current.code;
+    const nextCode = rawCode
+      ? rawCode.toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_-]/g, "_").replace(/_+/g, "_").slice(0, 48)
+      : current.code;
+
     const title = String(body.title || "").trim();
     const titleUr = String(body.title_ur || "").trim();
     const directionsEn = String(body.directions_en || "").trim();
@@ -211,13 +235,27 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "title and directions_en are required" }, { status: 400 });
     }
 
+    if (nextCode !== current.code) {
+      const dup = await query<{ id: number }>(
+        `SELECT id FROM question_direction_groups WHERE LOWER(code) = LOWER(?) AND id != ?`,
+        [nextCode, id]
+      );
+      if (dup.length > 0) {
+        return NextResponse.json(
+          { error: `Another direction group already uses code '${nextCode}'.` },
+          { status: 400 }
+        );
+      }
+    }
+
     await execute(
       `UPDATE question_direction_groups
-       SET title = ?, title_ur = ?, directions_en = ?, directions_ur = ?,
+       SET code = ?, title = ?, title_ur = ?, directions_en = ?, directions_ur = ?,
            hint_en = ?, hint_ur = ?, example_json = ?, requires_stem = ?,
            sort_order = COALESCE(?, sort_order)
        WHERE id = ?`,
       [
+        nextCode,
         title,
         titleUr,
         directionsEn,
@@ -230,6 +268,22 @@ export async function PATCH(req: NextRequest) {
         id,
       ]
     );
+
+    if (nextCode !== current.code) {
+      await execute(
+        `UPDATE question_bank
+         SET options_json = json_set(options_json, '$.group_code', ?)
+         WHERE json_extract(options_json, '$.group_code') = ?`,
+        [nextCode, current.code]
+      );
+      if (current.is_system === 1 && current.code) {
+        await execute(
+          `INSERT OR IGNORE INTO question_direction_groups_deleted (code) VALUES (?)`,
+          [String(current.code)]
+        );
+      }
+      await execute(`DELETE FROM question_direction_groups_deleted WHERE LOWER(code) = LOWER(?)`, [nextCode]);
+    }
 
     const updated = await query(`SELECT * FROM question_direction_groups WHERE id = ?`, [id]);
     return NextResponse.json({ success: true, group: updated[0] });
@@ -255,10 +309,10 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Direction group not found" }, { status: 404 });
     }
 
-    if (target.is_system === 1) {
-      return NextResponse.json(
-        { error: `Direction group '${target.title}' is a core system group and cannot be deleted.` },
-        { status: 400 }
+    if (target.is_system === 1 && target.code) {
+      await execute(
+        `INSERT OR IGNORE INTO question_direction_groups_deleted (code) VALUES (?)`,
+        [String(target.code)]
       );
     }
 

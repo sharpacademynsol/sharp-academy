@@ -68,6 +68,8 @@ import {
   VerbalOption
 } from "./verbalReasoningData";
 import QuestionBankDrawer, { convertBankItemToExamQuestion } from "./QuestionBankDrawer";
+import GroupSchemeGeneratorModal from "./GroupSchemeGeneratorModal";
+import WorkedExampleCard from "../../question-bank/WorkedExampleCard";
 
 interface Course {
   id: number;
@@ -159,6 +161,16 @@ export interface Question {
   vr_question_prompt?: string;
   vr_options?: VerbalOption[];
   vr_correct?: string;
+  // Direction Group Scheme Metadata (for grouped exam sections)
+  group_code?: string;
+  group_title?: string;
+  group_title_ur?: string;
+  group_directions_en?: string;
+  group_directions_ur?: string;
+  group_hint_en?: string;
+  group_example_json?: string;
+  show_group_directions?: boolean;
+  show_group_example?: boolean;
   // Language & BiDi Direction
   dir?: "auto" | "rtl" | "ltr" | "urdu" | "arabic";
   // Question Bank Link & Sync
@@ -696,6 +708,7 @@ export default function ExamEditor({ courses }: { courses: Course[] }) {
   const [customEquation, setCustomEquation] = useState("\\frac{d}{dx} \\left( e^{2x} \\right) = 2e^{2x}");
   const [showEquationModal, setShowEquationModal] = useState(false);
   const [isBankDrawerOpen, setIsBankDrawerOpen] = useState(false);
+  const [isSchemeModalOpen, setIsSchemeModalOpen] = useState(false);
 
   // Pre-load from Question Bank if import_qb_id query param is supplied
   useEffect(() => {
@@ -721,6 +734,14 @@ export default function ExamEditor({ courses }: { courses: Course[] }) {
 
   const handleImportBankQuestions = (imported: Question[]) => {
     setQuestions((prev) => [...prev, ...imported]);
+  };
+
+  const handleGenerateFromScheme = (generated: Question[], mode: "append" | "replace") => {
+    if (mode === "replace") {
+      setQuestions(generated);
+    } else {
+      setQuestions((prev) => [...prev, ...generated]);
+    }
   };
 
   // Non-Verbal Shape Library Modal state
@@ -1597,6 +1618,15 @@ export default function ExamEditor({ courses }: { courses: Course[] }) {
           nv_options: q.nv_options || [],
           nv_correct: q.nv_correct || "1",
           nv_matrix_grid: q.nv_matrix_grid || "2x2",
+          group_code: q.group_code || "",
+          group_title: q.group_title || "",
+          group_title_ur: q.group_title_ur || "",
+          group_directions_en: q.group_directions_en || "",
+          group_directions_ur: q.group_directions_ur || "",
+          group_hint_en: q.group_hint_en || "",
+          group_example_json: q.group_example_json || "",
+          show_group_directions: q.show_group_directions ?? true,
+          show_group_example: q.show_group_example ?? false,
           vr_sub_type: q.vr_sub_type || "analogy",
           vr_pair1_left: q.vr_pair1_left || "",
           vr_pair1_right: q.vr_pair1_right || "",
@@ -1793,6 +1823,15 @@ export default function ExamEditor({ courses }: { courses: Course[] }) {
           <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
+              onClick={() => setIsSchemeModalOpen(true)}
+              className="flex items-center gap-1.5 bg-gradient-to-r from-teal-600 to-indigo-600 hover:from-teal-700 hover:to-indigo-700 text-white font-bold text-xs px-3.5 py-2.5 rounded-xl shadow-md transition active:scale-95 cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>Group Scheme Generator (5–10 Qs)</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setIsBankDrawerOpen(true)}
               className="flex items-center gap-1.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-bold text-xs px-3.5 py-2.5 rounded-xl shadow-md transition active:scale-95"
             >
@@ -1822,10 +1861,88 @@ export default function ExamEditor({ courses }: { courses: Course[] }) {
 
         {questions.map((q, idx) => {
           const isTargetQuestion = activeTarget.qIndex === idx;
+          const prevGroupCode = idx > 0 ? questions[idx - 1]?.group_code : undefined;
+          const isGroupHeaderStart = Boolean(q.group_code && q.group_code !== prevGroupCode);
+          let parsedGroupEx: any = null;
+          if (isGroupHeaderStart && q.group_example_json) {
+            try { parsedGroupEx = JSON.parse(q.group_example_json); } catch {}
+          }
 
           return (
+            <div key={q.id} className="space-y-4">
+              {isGroupHeaderStart && (
+                <div className="p-5 rounded-3xl bg-indigo-50/90 border-2 border-indigo-200 shadow-xs space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-extrabold uppercase tracking-wider">
+                        Group Section: {q.group_title || q.group_code}
+                      </span>
+                      {q.group_title_ur && (
+                        <span dir="rtl" className="font-urdu text-lg text-indigo-950">
+                          ({q.group_title_ur})
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 text-xs">
+                      <label className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-indigo-200 font-bold text-indigo-800 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={q.show_group_directions !== false}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            setQuestions((prev) =>
+                              prev.map((item) =>
+                                item.group_code === q.group_code
+                                  ? { ...item, show_group_directions: checked }
+                                  : item
+                              )
+                            );
+                          }}
+                          className="w-3.5 h-3.5 rounded text-indigo-600"
+                        />
+                        <span>Show Directions</span>
+                      </label>
+                      {parsedGroupEx && (
+                        <label className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-emerald-200 font-bold text-emerald-800 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(q.show_group_example)}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setQuestions((prev) =>
+                                prev.map((item) =>
+                                  item.group_code === q.group_code
+                                    ? { ...item, show_group_example: checked }
+                                    : item
+                                )
+                              );
+                            }}
+                            className="w-3.5 h-3.5 rounded text-emerald-600"
+                          />
+                          <span>Show Worked Example (Optional)</span>
+                        </label>
+                      )}
+                    </div>
+                  </div>
+                  {q.show_group_directions !== false && q.group_directions_en && (
+                    <div className="space-y-1">
+                      <p className="text-sm text-indigo-950 font-medium leading-relaxed">
+                        {q.group_directions_en}
+                      </p>
+                      {q.group_directions_ur && (
+                        <p dir="rtl" className="font-urdu text-lg text-indigo-900 leading-relaxed">
+                          {q.group_directions_ur}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {q.show_group_example && parsedGroupEx && (
+                    <WorkedExampleCard example={parsedGroupEx} />
+                  )}
+                </div>
+              )}
+
             <div
-              key={q.id}
               id={`question-card-${idx}`}
               className={`bg-white rounded-3xl border transition-all duration-300 shadow-sm p-7 space-y-5 ${
                 isTargetQuestion && isFormulaDrawerOpen
@@ -4272,6 +4389,7 @@ export default function ExamEditor({ courses }: { courses: Course[] }) {
                 )}
               </div>
             </div>
+            </div>
           );
         })}
       </div>
@@ -5150,6 +5268,14 @@ export default function ExamEditor({ courses }: { courses: Course[] }) {
         currentCourseId={examMeta.courseId}
         courses={courses}
         onImportQuestions={handleImportBankQuestions}
+        alreadyImportedIds={questions.map((q) => q.bank_question_id).filter(Boolean) as number[]}
+      />
+
+      {/* 5. Group-Based Exam Scheme Generator Modal */}
+      <GroupSchemeGeneratorModal
+        isOpen={isSchemeModalOpen}
+        onClose={() => setIsSchemeModalOpen(false)}
+        onGenerateQuestions={handleGenerateFromScheme}
         alreadyImportedIds={questions.map((q) => q.bank_question_id).filter(Boolean) as number[]}
       />
     </form>

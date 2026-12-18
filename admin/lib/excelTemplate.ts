@@ -16,9 +16,11 @@ export interface ParsedQuestionRow {
   question_type: string;
   marks: number;
   question_text: string;
+  question_text_ur?: string;
   options_json: string;
   correct_answer: string;
   explanation: string;
+  explanation_ur?: string;
   tags: string;
   isValid: boolean;
   errors: string[];
@@ -28,7 +30,9 @@ export interface ParsedQuestionRow {
 export function generateQuestionBankTemplate(
   questionType: string,
   courses: CourseRef[],
-  selectedCourseId?: string
+  selectedCourseId?: string,
+  defaultSubType?: string,
+  defaultGroupCode?: string
 ) {
   const wb = XLSX.utils.book_new();
   const selectedCourse = courses.find(c => String(c.id) === selectedCourseId) || courses[0];
@@ -236,13 +240,16 @@ export function generateQuestionBankTemplate(
       }
     ];
   } else if (questionType === "non_verbal") {
+    const nvSub = defaultSubType || "completion_of_series";
+    const nvGrp = defaultGroupCode || "";
     headers = [
-      "Course Code",
+      "Sub Type Code (e.g. completion_of_series / analogy / classification)",
+      "Direction Group Code (group_code)",
       "Topic",
       "Difficulty",
       "Marks",
-      "Question Statement",
-      "Sub Type (series / analogy / matrix / odd_one_out)",
+      "Question Statement (English)",
+      "Question Statement (Urdu - Optional)",
       "Problem Figure 1 (Shape Key or URL)",
       "Problem Figure 2 (Shape Key or URL)",
       "Problem Figure 3 (Shape Key or URL)",
@@ -252,17 +259,19 @@ export function generateQuestionBankTemplate(
       "Option C (Shape Key or URL)",
       "Option D (Shape Key or URL)",
       "Correct Option (A-D or 1-4)",
-      "Explanation",
+      "Explanation (English)",
+      "Explanation (Urdu - Optional)",
       "Tags"
     ];
     sampleRows = [
       {
-        "Course Code": sampleCode,
+        "Sub Type Code (e.g. completion_of_series / analogy / classification)": nvSub,
+        "Direction Group Code (group_code)": nvGrp,
         "Topic": "Non-Verbal - Series Rotations",
         "Difficulty": "medium",
         "Marks": 10,
-        "Question Statement": "Look at the pattern sequence below. Which figure should logically replace the question mark (?) in the series?",
-        "Sub Type (series / analogy / matrix / odd_one_out)": "series",
+        "Question Statement (English)": "Look at the pattern sequence below. Which figure should logically replace the question mark (?) in the series?",
+        "Question Statement (Urdu - Optional)": "نیچے دی گئی شکلوں کے تسلسل پر غور کریں۔ سوالیہ نشان (؟) کی جگہ کون سی شکل آئے گی؟",
         "Problem Figure 1 (Shape Key or URL)": "quad_tr",
         "Problem Figure 2 (Shape Key or URL)": "quad_br",
         "Problem Figure 3 (Shape Key or URL)": "quad_bl",
@@ -272,94 +281,22 @@ export function generateQuestionBankTemplate(
         "Option C (Shape Key or URL)": "quad_br",
         "Option D (Shape Key or URL)": "half_top",
         "Correct Option (A-D or 1-4)": "A",
-        "Explanation": "The shaded quadrant moves 90° clockwise in each consecutive figure: Top-Right (Fig 1) ➔ Bottom-Right (Fig 2) ➔ Bottom-Left (Fig 3). The next figure at the [?] target slot must have the Top-Left quadrant shaded (Option A).",
+        "Explanation (English)": "The shaded quadrant moves 90° clockwise in each consecutive figure: Top-Right (Fig 1) ➔ Bottom-Right (Fig 2) ➔ Bottom-Left (Fig 3). The next figure at the [?] target slot must have the Top-Left quadrant shaded (Option A).",
+        "Explanation (Urdu - Optional)": "ہر اگلی شکل میں سایہ دار حصہ گھڑی کی سمت 90 ڈگری گھومتا ہے۔",
         "Tags": "non-verbal, series, rotation, quadrants"
-      },
-      {
-        "Course Code": sampleCode,
-        "Topic": "Non-Verbal - Directional Arrows",
-        "Difficulty": "medium",
-        "Marks": 10,
-        "Question Statement": "Which figure logically completes the arrow rotation series at the question mark (?) position?",
-        "Sub Type (series / analogy / matrix / odd_one_out)": "series",
-        "Problem Figure 1 (Shape Key or URL)": "arrow_0",
-        "Problem Figure 2 (Shape Key or URL)": "arrow_45",
-        "Problem Figure 3 (Shape Key or URL)": "arrow_90",
-        "Target Slot (?) Placeholder": "[?] Next Missing Shape (Solved by Option A-D)",
-        "Option A (Shape Key or URL)": "arrow_135",
-        "Option B (Shape Key or URL)": "arrow_180",
-        "Option C (Shape Key or URL)": "arrow_270",
-        "Option D (Shape Key or URL)": "arrow_315",
-        "Correct Option (A-D or 1-4)": "A",
-        "Explanation": "Each arrow rotates 45° clockwise: 0° Up ➔ 45° Up-Right ➔ 90° Right. The next figure at [?] must be rotated 135° Down-Right (Option A).",
-        "Tags": "non-verbal, arrows, rotation"
-      },
-      {
-        "Course Code": sampleCode,
-        "Topic": "Non-Verbal - Figure Analogy",
-        "Difficulty": "easy",
-        "Marks": 10,
-        "Question Statement": "Figure A is to Figure B as Figure C is to [?]. Select the figure that completes the analogy:",
-        "Sub Type (series / analogy / matrix / odd_one_out)": "analogy",
-        "Problem Figure 1 (Shape Key or URL)": "poly_square_hollow",
-        "Problem Figure 2 (Shape Key or URL)": "nest_circ_in_sq",
-        "Problem Figure 3 (Shape Key or URL)": "poly_triangle_eq",
-        "Target Slot (?) Placeholder": "[?] Missing Analogous Shape (Solved by Option A-D)",
-        "Option A (Shape Key or URL)": "nest_circ_in_tri",
-        "Option B (Shape Key or URL)": "poly_circle_hollow",
-        "Option C (Shape Key or URL)": "poly_square_hollow",
-        "Option D (Shape Key or URL)": "dots_1_center",
-        "Correct Option (A-D or 1-4)": "A",
-        "Explanation": "A circle is placed inside the square (Fig A : Fig B). By analogy, placing a circle inside the triangle (Fig C) yields Circle-in-Triangle at [?] (Option A).",
-        "Tags": "non-verbal, analogy, nested"
-      },
-      {
-        "Course Code": sampleCode,
-        "Topic": "Non-Verbal - 2x2 Matrix",
-        "Difficulty": "hard",
-        "Marks": 10,
-        "Question Statement": "Analyze the 2x2 matrix pattern. Which figure replaces the question mark (?) in the bottom-right cell?",
-        "Sub Type (series / analogy / matrix / odd_one_out)": "matrix",
-        "Problem Figure 1 (Shape Key or URL)": "sq_dot_tl",
-        "Problem Figure 2 (Shape Key or URL)": "sq_dot_tr",
-        "Problem Figure 3 (Shape Key or URL)": "sq_dot_bl",
-        "Target Slot (?) Placeholder": "[?] Target Cell (2,2) Question Mark (Solved by Option A-D)",
-        "Option A (Shape Key or URL)": "sq_dot_br",
-        "Option B (Shape Key or URL)": "sq_dot_tl",
-        "Option C (Shape Key or URL)": "sq_dot_center",
-        "Option D (Shape Key or URL)": "dots_4_corners",
-        "Correct Option (A-D or 1-4)": "A",
-        "Explanation": "In the 2x2 matrix, the dot travels clockwise around the square corners: Top-Left (1,1) ➔ Top-Right (1,2) ➔ Bottom-Left (2,1). The bottom-right cell [?] must have the dot in the Bottom-Right corner (Option A).",
-        "Tags": "non-verbal, matrix, dots"
-      },
-      {
-        "Course Code": sampleCode,
-        "Topic": "Non-Verbal - Odd One Out",
-        "Difficulty": "easy",
-        "Marks": 10,
-        "Question Statement": "Four of the five figures share a common property. Select the ONE figure that is the Odd One Out:",
-        "Sub Type (series / analogy / matrix / odd_one_out)": "odd_one_out",
-        "Problem Figure 1 (Shape Key or URL)": "",
-        "Problem Figure 2 (Shape Key or URL)": "",
-        "Problem Figure 3 (Shape Key or URL)": "",
-        "Target Slot (?) Placeholder": "N/A (Odd One Out evaluates Choices directly)",
-        "Option A (Shape Key or URL)": "poly_square_hollow",
-        "Option B (Shape Key or URL)": "poly_rect_hollow",
-        "Option C (Shape Key or URL)": "poly_rhombus",
-        "Option D (Shape Key or URL)": "poly_triangle_eq",
-        "Correct Option (A-D or 1-4)": "D",
-        "Explanation": "Figures A, B, and C are 4-sided quadrilaterals. Figure D is a 3-sided triangle, making it the odd one out.",
-        "Tags": "non-verbal, odd-one-out, polygons"
       }
     ];
   } else if (questionType === "verbal_reasoning") {
+    const vrSub = defaultSubType || "analogy_tests";
+    const vrGrp = defaultGroupCode || "analogy_standard";
     headers = [
-      "Course Code",
+      "Sub Type Code (e.g. analogy_tests / classification_odd_man_out / coding_decoding / sequence_test)",
+      "Direction Group Code (group_code)",
       "Topic",
       "Difficulty",
       "Marks",
-      "Question Statement",
-      "Sub Type (analogy / series / odd_one_out / coding / blood_relations)",
+      "Question Statement (English)",
+      "Question Statement (Urdu - Optional)",
       "Pair 1 Word A (or Source Word / Premise)",
       "Pair 1 Word B (or Coded Word)",
       "Pair 2 Word C (or Target Word / Series Sequence)",
@@ -370,17 +307,19 @@ export function generateQuestionBankTemplate(
       "Option D",
       "Option E (Optional)",
       "Correct Option (A-E or 1-5)",
-      "Explanation",
+      "Explanation (English)",
+      "Explanation (Urdu - Optional)",
       "Tags"
     ];
     sampleRows = [
       {
-        "Course Code": sampleCode,
+        "Sub Type Code (e.g. analogy_tests / classification_odd_man_out / coding_decoding / sequence_test)": vrSub,
+        "Direction Group Code (group_code)": vrGrp,
         "Topic": "Verbal - Word Analogy",
         "Difficulty": "easy",
         "Marks": 10,
-        "Question Statement": "Doctor is to Hospital as Teacher is to [ ? ]. Select the word that best completes the analogy:",
-        "Sub Type (analogy / series / odd_one_out / coding / blood_relations)": "analogy",
+        "Question Statement (English)": "Doctor : Hospital :: Teacher : ?",
+        "Question Statement (Urdu - Optional)": "ڈاکٹر : ہسپتال :: استاد : ؟",
         "Pair 1 Word A (or Source Word / Premise)": "Doctor",
         "Pair 1 Word B (or Coded Word)": "Hospital",
         "Pair 2 Word C (or Target Word / Series Sequence)": "Teacher",
@@ -391,16 +330,18 @@ export function generateQuestionBankTemplate(
         "Option D": "Classroom",
         "Option E (Optional)": "",
         "Correct Option (A-E or 1-5)": "A",
-        "Explanation": "A doctor works in a hospital; similarly, a teacher works in a school.",
+        "Explanation (English)": "A doctor works in a hospital; similarly, a teacher works in a school.",
+        "Explanation (Urdu - Optional)": "ڈاکٹر ہسپتال میں کام کرتا ہے اور استاد اسکول میں پڑھاتا ہے۔",
         "Tags": "verbal, analogy, workplace"
       },
       {
-        "Course Code": sampleCode,
+        "Sub Type Code (e.g. analogy_tests / classification_odd_man_out / coding_decoding / sequence_test)": "sequence_test",
+        "Direction Group Code (group_code)": "",
         "Topic": "Verbal - Number Series",
         "Difficulty": "medium",
         "Marks": 10,
-        "Question Statement": "Which number should logically replace the question mark (?) in the sequence: 3, 6, 12, 24, 48, [ ? ]?",
-        "Sub Type (analogy / series / odd_one_out / coding / blood_relations)": "series",
+        "Question Statement (English)": "3, 6, 12, 24, 48, [ ? ]",
+        "Question Statement (Urdu - Optional)": "",
         "Pair 1 Word A (or Source Word / Premise)": "",
         "Pair 1 Word B (or Coded Word)": "",
         "Pair 2 Word C (or Target Word / Series Sequence)": "3, 6, 12, 24, 48",
@@ -411,68 +352,9 @@ export function generateQuestionBankTemplate(
         "Option D": "60",
         "Option E (Optional)": "",
         "Correct Option (A-E or 1-5)": "A",
-        "Explanation": "Each number in the sequence doubles: 3x2=6, 6x2=12, 12x2=24, 24x2=48, 48x2=96. Therefore, the missing term is 96.",
+        "Explanation (English)": "Each number in the sequence doubles: 3x2=6, 6x2=12, 12x2=24, 24x2=48, 48x2=96.",
+        "Explanation (Urdu - Optional)": "",
         "Tags": "verbal, series, numbers, doubling"
-      },
-      {
-        "Course Code": sampleCode,
-        "Topic": "Verbal - Odd Word Out",
-        "Difficulty": "easy",
-        "Marks": 10,
-        "Question Statement": "Four of the following five words share a common classification. Select the ONE word that is the Odd One Out:",
-        "Sub Type (analogy / series / odd_one_out / coding / blood_relations)": "odd_one_out",
-        "Pair 1 Word A (or Source Word / Premise)": "",
-        "Pair 1 Word B (or Coded Word)": "",
-        "Pair 2 Word C (or Target Word / Series Sequence)": "",
-        "Rule or Relationship Description": "Elemental metals vs alloy",
-        "Option A": "Gold",
-        "Option B": "Silver",
-        "Option C": "Copper",
-        "Option D": "Bronze",
-        "Option E (Optional)": "Iron",
-        "Correct Option (A-E or 1-5)": "D",
-        "Explanation": "Gold, Silver, Copper, and Iron are pure elemental metals. Bronze is an alloy consisting primarily of copper and tin.",
-        "Tags": "verbal, classification, odd-one-out, metals"
-      },
-      {
-        "Course Code": sampleCode,
-        "Topic": "Verbal - Coding & Decoding",
-        "Difficulty": "medium",
-        "Marks": 10,
-        "Question Statement": "In a certain secret code, PEACE is written as QFBDF. How will SMART be written in that same code?",
-        "Sub Type (analogy / series / odd_one_out / coding / blood_relations)": "coding",
-        "Pair 1 Word A (or Source Word / Premise)": "PEACE",
-        "Pair 1 Word B (or Coded Word)": "QFBDF",
-        "Pair 2 Word C (or Target Word / Series Sequence)": "SMART",
-        "Rule or Relationship Description": "Each letter is shifted forward by +1 in the alphabet (P->Q, E->F, A->B, C->D, E->F)",
-        "Option A": "TNBSU",
-        "Option B": "TMBRU",
-        "Option C": "RLZQS",
-        "Option D": "TOCTU",
-        "Option E (Optional)": "",
-        "Correct Option (A-E or 1-5)": "A",
-        "Explanation": "Applying +1 shift: S->T, M->N, A->B, R->S, T->U. The decoded output is TNBSU.",
-        "Tags": "verbal, coding-decoding, caesar-shift"
-      },
-      {
-        "Course Code": sampleCode,
-        "Topic": "Verbal - Blood Relations",
-        "Difficulty": "medium",
-        "Marks": 10,
-        "Question Statement": "Pointing to a photograph of a boy, Suresh said, 'He is the son of the only son of my mother.' How is Suresh related to the boy?",
-        "Sub Type (analogy / series / odd_one_out / coding / blood_relations)": "blood_relations",
-        "Pair 1 Word A (or Source Word / Premise)": "Only son of Suresh's mother = Suresh himself",
-        "Pair 1 Word B (or Coded Word)": "The boy is the son of Suresh",
-        "Pair 2 Word C (or Target Word / Series Sequence)": "",
-        "Rule or Relationship Description": "Kinship deduction through matrilineal reference",
-        "Option A": "Brother",
-        "Option B": "Uncle",
-        "Option C": "Father",
-        "Option D": "Grandfather",
-        "Option E (Optional)": "",
-        "Correct Option (A-E or 1-5)": "C",
-        "Explanation": "Suresh's mother's only son is Suresh himself. Therefore, the boy is Suresh's son, which makes Suresh his Father.",
-        "Tags": "verbal, blood-relations, family-tree"
       }
     ];
   } else {
@@ -678,8 +560,39 @@ export function parseQuestionBankExcel(
     const marksRaw = getVal("Marks", "marks");
     const marks = Number(marksRaw) > 0 ? Number(marksRaw) : 10;
 
-    const questionText = getVal("Question Statement", "question_text", "Statement", "Question", "text");
-    const explanation = getVal("Explanation", "explanation", "Solution Notes");
+    const questionText = getVal(
+      "Question Statement (English)",
+      "Question Statement",
+      "question_text",
+      "Statement",
+      "Question",
+      "text"
+    );
+    const questionTextUr = getVal(
+      "Question Statement (Urdu - Optional)",
+      "Question Statement (Urdu)",
+      "question_text_ur",
+      "Urdu Statement"
+    );
+    const explanation = getVal(
+      "Explanation (English)",
+      "Explanation",
+      "explanation",
+      "Solution Notes"
+    );
+    const explanationUr = getVal(
+      "Explanation (Urdu - Optional)",
+      "Explanation (Urdu)",
+      "explanation_ur",
+      "Urdu Explanation"
+    );
+    const groupCode = getVal(
+      "Direction Group Code (group_code)",
+      "Direction Group Code",
+      "group_code",
+      "Group Code",
+      "direction_group"
+    );
     const tags = getVal("Tags", "tags", "Keywords");
 
     // Determine Course ID
@@ -728,7 +641,7 @@ export function parseQuestionBankExcel(
     }
 
     const errors: string[] = [];
-    if (!questionText) {
+    if (!questionText && !groupCode) {
       errors.push("Question statement is missing.");
     }
 
@@ -834,12 +747,18 @@ export function parseQuestionBankExcel(
       });
       correctAnswer = JSON.stringify(pairMap);
     } else if (qType === "non_verbal") {
-      const subTypeRaw = getVal("Sub Type (series / analogy / matrix / odd_one_out)", "Sub Type", "sub_type", "Sub-Type", "Pattern Type", "SubType").toLowerCase();
-      let subType: "series" | "analogy" | "matrix" | "odd_one_out" = "series";
-      if (subTypeRaw.includes("analogy")) subType = "analogy";
-      else if (subTypeRaw.includes("matrix")) subType = "matrix";
-      else if (subTypeRaw.includes("odd")) subType = "odd_one_out";
-      else subType = "series";
+      const subTypeRaw = getVal(
+        "Sub Type Code (e.g. completion_of_series / analogy / classification)",
+        "Sub Type (series / analogy / matrix / odd_one_out)",
+        "Sub Type",
+        "sub_type",
+        "Sub-Type",
+        "Pattern Type",
+        "SubType"
+      ).toLowerCase();
+      let subType = subTypeRaw || "completion_of_series";
+      if (subType === "series") subType = "completion_of_series";
+      else if (subType === "odd_one_out") subType = "classification";
 
       // Helper to resolve shape string or key
       const resolveShapeImage = (val: string): string => {
@@ -915,6 +834,7 @@ export function parseQuestionBankExcel(
       // Build options_json with explicit target_placeholder: "?"
       optionsJson = JSON.stringify({
         sub_type: subType,
+        ...(groupCode ? { group_code: groupCode } : {}),
         problem_images: problemFigures,
         target_placeholder: "?",
         options: options,
@@ -941,6 +861,7 @@ export function parseQuestionBankExcel(
       correctAnswer = cNum;
     } else if (qType === "verbal_reasoning") {
       const subTypeRaw = getVal(
+        "Sub Type Code (e.g. analogy_tests / classification_odd_man_out / coding_decoding / sequence_test)",
         "Sub Type (analogy / series / odd_one_out / coding / blood_relations)",
         "Sub Type",
         "sub_type",
@@ -948,12 +869,11 @@ export function parseQuestionBankExcel(
         "SubType"
       ).toLowerCase();
 
-      let subType: "analogy" | "series" | "odd_one_out" | "coding" | "blood_relations" = "analogy";
-      if (subTypeRaw.includes("series") || subTypeRaw.includes("sequence")) subType = "series";
-      else if (subTypeRaw.includes("odd") || subTypeRaw.includes("classification")) subType = "odd_one_out";
-      else if (subTypeRaw.includes("coding") || subTypeRaw.includes("cipher") || subTypeRaw.includes("code")) subType = "coding";
-      else if (subTypeRaw.includes("blood") || subTypeRaw.includes("relation") || subTypeRaw.includes("direction") || subTypeRaw.includes("kinship")) subType = "blood_relations";
-      else subType = "analogy";
+      let subType = subTypeRaw || "analogy_tests";
+      if (subType === "analogy") subType = "analogy_tests";
+      else if (subType === "series") subType = "sequence_test";
+      else if (subType === "odd_one_out" || subType === "classification") subType = "classification_odd_man_out";
+      else if (subType === "coding") subType = "coding_decoding";
 
       const pair1Left = getVal("Pair 1 Word A (or Source Word / Premise)", "Pair 1 Word A", "Word A", "Source Word", "Premise 1");
       const pair1Right = getVal("Pair 1 Word B (or Coded Word)", "Pair 1 Word B", "Word B", "Coded Word", "Premise 2");
@@ -1051,6 +971,7 @@ export function parseQuestionBankExcel(
 
       optionsJson = JSON.stringify({
         sub_type: subType,
+        ...(groupCode ? { group_code: groupCode } : {}),
         pair1_left: pair1Left,
         pair1_right: pair1Right,
         pair2_left: pair2Left,
@@ -1091,9 +1012,11 @@ export function parseQuestionBankExcel(
       question_type: qType,
       marks,
       question_text: questionText,
+      question_text_ur: questionTextUr || undefined,
       options_json: optionsJson,
       correct_answer: correctAnswer,
       explanation,
+      explanation_ur: explanationUr || undefined,
       tags,
       isValid: errors.length === 0,
       errors

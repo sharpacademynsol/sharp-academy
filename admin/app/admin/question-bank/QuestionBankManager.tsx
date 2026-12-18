@@ -43,6 +43,7 @@ import {
   FolderTree,
   Users,
   Calendar,
+  ZoomIn,
   Compass,
   Shapes,
   Award,
@@ -87,6 +88,9 @@ function renderSubtypeIcon(iconName?: string, className: string = "w-3.5 h-3.5")
 }
 
 import { formatMarkdownPreview } from "@/lib/renderMath";
+import FigureLightboxModal from "./FigureLightboxModal";
+import AutoTrimImg from "./AutoTrimImg";
+import WorkedExampleCard from "./WorkedExampleCard";
 import {
   getShapeSvg,
   SHAPE_LIBRARY,
@@ -473,6 +477,9 @@ export default function QuestionBankManager({
 
   // Live Exam Simulation Preview Modal State
   const [previewExamQuestion, setPreviewExamQuestion] = useState<any | null>(null);
+  const [lightboxFigure, setLightboxFigure] = useState<{ url: string; title: string; subtitle?: string } | null>(null);
+  const [expandedCardDirections, setExpandedCardDirections] = useState<Record<number, boolean>>({});
+  const [showTopGroupExample, setShowTopGroupExample] = useState<boolean>(true);
 
   // Reset pagination on filter change
   useEffect(() => {
@@ -1992,8 +1999,16 @@ export default function QuestionBankManager({
                     <div className="flex flex-wrap items-center gap-2 py-1">
                       {effectiveProblemSequence.map((item: any, sIdx: number) =>
                         item.kind === "image" ? (
-                          <div key={item.id || sIdx} className="w-14 h-14 bg-white rounded-xl border border-slate-200 flex items-center justify-center p-1.5 shadow-2xs shrink-0">
+                          <div
+                            key={item.id || sIdx}
+                            onClick={() => setLightboxFigure({ url: item.image_url, title: item.label || `Problem Figure ${sIdx + 1}`, subtitle: `#QB-${q.id}` })}
+                            className="relative group w-14 h-14 bg-white rounded-xl border border-slate-200 hover:border-indigo-400 flex items-center justify-center p-1.5 shadow-2xs shrink-0 cursor-zoom-in transition"
+                            title="Click to view enlarged figure"
+                          >
                             <img src={item.image_url} alt={item.label || `Fig ${sIdx + 1}`} className="max-h-full max-w-full object-contain" />
+                            <span className="absolute top-0.5 right-0.5 w-4 h-4 rounded bg-slate-900/75 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                              <ZoomIn className="w-2.5 h-2.5" />
+                            </span>
                           </div>
                         ) : (
                           <span
@@ -2037,8 +2052,16 @@ export default function QuestionBankManager({
                         <div className="flex flex-wrap items-center gap-2 py-1">
                           {optData.problem_sequence.map((item: any, sIdx: number) =>
                             item.kind === "image" ? (
-                              <div key={item.id || sIdx} className="w-14 h-14 bg-white rounded-xl border border-slate-200 flex items-center justify-center p-1.5 shadow-2xs shrink-0">
+                              <div
+                                key={item.id || sIdx}
+                                onClick={() => setLightboxFigure({ url: item.image_url, title: item.label || `Problem Figure ${sIdx + 1}`, subtitle: `#QB-${q.id}` })}
+                                className="relative group w-14 h-14 bg-white rounded-xl border border-slate-200 hover:border-indigo-400 flex items-center justify-center p-1.5 shadow-2xs shrink-0 cursor-zoom-in transition"
+                                title="Click to view enlarged figure"
+                              >
                                 <img src={item.image_url} alt={item.label || `Fig ${sIdx + 1}`} className="max-w-full max-h-full object-contain" />
+                                <span className="absolute top-0.5 right-0.5 w-4 h-4 rounded bg-slate-900/75 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                  <ZoomIn className="w-2.5 h-2.5" />
+                                </span>
                               </div>
                             ) : (
                               <span
@@ -2052,6 +2075,25 @@ export default function QuestionBankManager({
                               </span>
                             )
                           )}
+                        </div>
+                      ) : !isSequence && problemImages.length === 1 ? (
+                        <div
+                          onClick={() => setLightboxFigure({ url: problemImages[0], title: "Problem / Stimulus Figure", subtitle: `#QB-${q.id}` })}
+                          className="relative group w-full h-52 sm:h-60 bg-white rounded-xl border border-slate-200 hover:border-indigo-400 flex items-center justify-center p-2.5 shadow-2xs cursor-zoom-in transition"
+                          title="Click to view enlarged figure"
+                        >
+                          <AutoTrimImg src={problemImages[0]} alt="Figure 1" className="w-full h-full object-contain" />
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setLightboxFigure({ url: problemImages[0], title: "Problem / Stimulus Figure", subtitle: `#QB-${q.id}` });
+                            }}
+                            className="absolute top-2 right-2 px-2 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-900 text-white text-[10px] font-bold flex items-center gap-1 shadow-xs transition cursor-pointer"
+                          >
+                            <ZoomIn className="w-3 h-3" />
+                            <span>View</span>
+                          </button>
                         </div>
                       ) : problemImages.length > 0 ? (
                         <div className="flex items-center gap-2 overflow-x-auto py-1">
@@ -2087,8 +2129,15 @@ export default function QuestionBankManager({
                                     <div className="flex items-center gap-2 shrink-0">
                                       <div className="flex flex-col items-center">
                                         <span className="text-[9px] font-bold text-slate-400 mb-0.5">Fig {sIdx + 1}</span>
-                                        <div className="w-14 h-14 bg-white rounded-xl border border-slate-200 flex items-center justify-center p-1.5 shadow-2xs">
+                                        <div
+                                          onClick={() => setLightboxFigure({ url: img, title: `Problem Figure ${sIdx + 1}`, subtitle: `#QB-${q.id}` })}
+                                          className="relative group w-14 h-14 bg-white rounded-xl border border-slate-200 hover:border-indigo-400 flex items-center justify-center p-1.5 shadow-2xs cursor-zoom-in transition"
+                                          title="Click to view enlarged figure"
+                                        >
                                           <img src={img} alt={`Figure ${sIdx + 1}`} className="max-w-full max-h-full object-contain" />
+                                          <span className="absolute top-0.5 right-0.5 w-4 h-4 rounded bg-slate-900/75 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <ZoomIn className="w-2.5 h-2.5" />
+                                          </span>
                                         </div>
                                       </div>
                                       {(sIdx < problemImages.length - 1 || targetSlot > sIdx) && (
@@ -2104,8 +2153,15 @@ export default function QuestionBankManager({
                               <div key={pIdx} className="flex items-center gap-2 shrink-0">
                                 <div className="flex flex-col items-center">
                                   <span className="text-[9px] font-bold text-slate-400 mb-0.5">Fig {pIdx + 1}</span>
-                                  <div className="w-14 h-14 bg-white rounded-xl border border-slate-200 flex items-center justify-center p-1.5 shadow-2xs">
+                                  <div
+                                    onClick={() => setLightboxFigure({ url: img, title: `Problem Figure ${pIdx + 1}`, subtitle: `#QB-${q.id}` })}
+                                    className="relative group w-14 h-14 bg-white rounded-xl border border-slate-200 hover:border-indigo-400 flex items-center justify-center p-1.5 shadow-2xs cursor-zoom-in transition"
+                                    title="Click to view enlarged figure"
+                                  >
                                     <img src={img} alt={`Figure ${pIdx + 1}`} className="max-w-full max-h-full object-contain" />
+                                    <span className="absolute top-0.5 right-0.5 w-4 h-4 rounded bg-slate-900/75 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                      <ZoomIn className="w-2.5 h-2.5" />
+                                    </span>
                                   </div>
                                 </div>
                                 {pIdx < problemImages.length - 1 && (
@@ -2116,8 +2172,23 @@ export default function QuestionBankManager({
                           )}
                         </div>
                       ) : q.image_url ? (
-                        <div className="py-1">
-                          <img src={q.image_url} alt="Stimulus Figure" className="max-h-36 object-contain rounded-xl border border-slate-200 bg-white p-1" />
+                        <div
+                          onClick={() => q.image_url && setLightboxFigure({ url: q.image_url, title: "Stimulus Figure", subtitle: `#QB-${q.id}` })}
+                          className="relative group w-full h-52 sm:h-60 bg-white rounded-xl border border-slate-200 hover:border-indigo-400 flex items-center justify-center p-2.5 shadow-2xs cursor-zoom-in transition"
+                          title="Click to view enlarged figure"
+                        >
+                          <AutoTrimImg src={q.image_url} alt="Stimulus Figure" className="w-full h-full object-contain" />
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (q.image_url) setLightboxFigure({ url: q.image_url, title: "Stimulus Figure", subtitle: `#QB-${q.id}` });
+                            }}
+                            className="absolute top-2 right-2 px-2 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-900 text-white text-[10px] font-bold flex items-center gap-1 shadow-xs transition cursor-pointer"
+                          >
+                            <ZoomIn className="w-3 h-3" />
+                            <span>View</span>
+                          </button>
                         </div>
                       ) : null}
                     </div>
@@ -2203,11 +2274,25 @@ export default function QuestionBankManager({
                   {options.map((opt: any) => {
                     const isCorrect = String(opt.id) === String(q.correct_answer);
                     return (
-                      <div key={opt.id} className={`p-2 rounded-xl border flex flex-col items-center gap-1 text-center ${isCorrect ? "bg-emerald-50 border-emerald-300 ring-2 ring-emerald-500/20" : "bg-white border-slate-200"
-                        }`}>
-                        <span className={`w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center ${isCorrect ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"
-                          }`}>{opt.label || opt.id}</span>
-                        <img src={opt.image_url} alt={opt.label} className="w-12 h-12 object-contain my-0.5" />
+                      <div
+                        key={opt.id}
+                        onClick={() => opt.image_url && setLightboxFigure({ url: opt.image_url, title: `Option ${opt.label || opt.id}`, subtitle: `#QB-${q.id}` })}
+                        className={`relative group p-2 rounded-xl border flex flex-col items-center gap-1 text-center transition ${opt.image_url ? "cursor-zoom-in hover:border-indigo-300" : ""} ${isCorrect ? "bg-emerald-50 border-emerald-300 ring-2 ring-emerald-500/20" : "bg-white border-slate-200"
+                        }`}
+                        title={opt.image_url ? `Click to view Option ${opt.label || opt.id} enlarged` : undefined}
+                      >
+                        <div className="flex items-center justify-between w-full">
+                          <span className={`w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center ${isCorrect ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"
+                            }`}>{opt.label || opt.id}</span>
+                          {opt.image_url && (
+                            <span className="w-5 h-5 rounded-md bg-slate-100 group-hover:bg-indigo-100 text-slate-500 group-hover:text-indigo-700 flex items-center justify-center transition">
+                              <ZoomIn className="w-3 h-3" />
+                            </span>
+                          )}
+                        </div>
+                        <div className="w-full h-24 sm:h-28 flex items-center justify-center p-1 my-0.5">
+                          <AutoTrimImg src={opt.image_url} alt={opt.label} className="w-full h-full object-contain" />
+                        </div>
                       </div>
                     );
                   })}
@@ -3137,6 +3222,58 @@ export default function QuestionBankManager({
           </div>
         ) : (
           <div className="space-y-4">
+            {/* Single Group Header (Directions + Optional Worked Example) when a Direction Group is filtered */}
+            {selectedGroupCode && selectedGroupCode !== "all" && (() => {
+              const activeGroup = directionGroups.find((g) => g.code === selectedGroupCode);
+              if (!activeGroup) return null;
+              let ex: any = null;
+              if (activeGroup.example_json) {
+                try { ex = JSON.parse(activeGroup.example_json); } catch {}
+              }
+              const hasExample = Boolean(ex && (ex.prompt || ex.prompt_ur || ex.options || ex.answer || ex.explanation));
+              return (
+                <div className="p-4 rounded-2xl bg-indigo-50/80 border-2 border-indigo-200 shadow-xs space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-extrabold uppercase tracking-wider">
+                        Group Directions: {activeGroup.title}
+                      </span>
+                      {activeGroup.title_ur && (
+                        <span dir="rtl" className="font-urdu text-lg text-indigo-950">
+                          ({activeGroup.title_ur})
+                        </span>
+                      )}
+                    </div>
+                    {hasExample && (
+                      <button
+                        type="button"
+                        onClick={() => setShowTopGroupExample((prev) => !prev)}
+                        className="px-3 py-1 rounded-lg bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-300 text-xs font-bold transition cursor-pointer"
+                      >
+                        {showTopGroupExample ? "Hide Worked Example" : "Show Worked Example"}
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-sm text-indigo-950 font-medium leading-relaxed">
+                    {activeGroup.directions_en}
+                  </p>
+                  {activeGroup.directions_ur && (
+                    <p dir="rtl" className="font-urdu text-lg text-indigo-900 leading-relaxed">
+                      {activeGroup.directions_ur}
+                    </p>
+                  )}
+                  {activeGroup.hint_en && (
+                    <p className="text-xs text-indigo-800/90 italic">
+                      <span className="font-bold not-italic">Hint:</span> {activeGroup.hint_en}
+                    </p>
+                  )}
+                  {hasExample && showTopGroupExample && (
+                    <WorkedExampleCard example={ex} />
+                  )}
+                </div>
+              );
+            })()}
+
             <div className="grid grid-cols-1 gap-4">
               {paginatedQuestions.map((q) => {
                 const typeCfg = TYPE_CONFIG[q.question_type] || {
@@ -3277,31 +3414,63 @@ export default function QuestionBankManager({
                       </div>
                     </div>
 
-                    {/* Inherited Direction Group Banner (if assigned) */}
+                    {/* Compact Direction Group Badge + Expandable Directions & Example */}
                     {(() => {
                       const gCode = getQuestionGroupCode(q);
                       if (!gCode) return null;
                       const grp = directionGroups.find((g) => g.code === gCode);
                       if (!grp) return null;
+                      const isExpanded = Boolean(expandedCardDirections[q.id]);
+                      let ex: any = null;
+                      if (isExpanded && grp.example_json) {
+                        try { ex = JSON.parse(grp.example_json); } catch {}
+                      }
                       return (
-                        <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200/80 space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-extrabold uppercase tracking-wider">
-                              Directions: {grp.title}
-                            </span>
-                            {grp.title_ur && (
-                              <span dir="rtl" className="font-urdu text-base text-indigo-900">
-                                ({grp.title_ur})
+                        <div className="px-3 py-2 rounded-xl bg-indigo-50/60 border border-indigo-200/70 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-extrabold uppercase tracking-wider">
+                                Group: {grp.title}
                               </span>
-                            )}
+                              {grp.title_ur && (
+                                <span dir="rtl" className="font-urdu text-base text-indigo-900 leading-none">
+                                  ({grp.title_ur})
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedCardDirections((prev) => ({
+                                  ...prev,
+                                  [q.id]: !prev[q.id],
+                                }))
+                              }
+                              className="text-[11px] font-bold text-indigo-700 hover:text-indigo-900 bg-white hover:bg-indigo-100/70 px-2.5 py-0.5 rounded-lg border border-indigo-200 transition cursor-pointer"
+                            >
+                              {isExpanded ? "Hide Directions & Example" : "View Directions & Example"}
+                            </button>
                           </div>
-                          <p className="text-xs sm:text-sm text-indigo-950 font-medium leading-relaxed">
-                            {grp.directions_en}
-                          </p>
-                          {grp.hint_en && (
-                            <p className="text-xs text-indigo-800/90 italic">
-                              <span className="font-bold not-italic">Hint:</span> {grp.hint_en}
-                            </p>
+
+                          {isExpanded && (
+                            <div className="pt-2 border-t border-indigo-200/70 space-y-1.5">
+                              <p className="text-xs sm:text-sm text-indigo-950 font-medium leading-relaxed">
+                                {grp.directions_en}
+                              </p>
+                              {grp.directions_ur && (
+                                <p dir="rtl" className="font-urdu text-base text-indigo-900 leading-relaxed">
+                                  {grp.directions_ur}
+                                </p>
+                              )}
+                              {grp.hint_en && (
+                                <p className="text-xs text-indigo-800/90 italic">
+                                  <span className="font-bold not-italic">Hint:</span> {grp.hint_en}
+                                </p>
+                              )}
+                              {ex && (ex.prompt || ex.prompt_ur || ex.options || ex.answer || ex.explanation) && (
+                                <WorkedExampleCard example={ex} />
+                              )}
+                            </div>
                           )}
                         </div>
                       );
@@ -3315,7 +3484,7 @@ export default function QuestionBankManager({
                           dangerouslySetInnerHTML={{ __html: formatMarkdownPreview(q.question_text) }}
                         />
                         <div
-                          dir="rtl"
+                          dir={/[\u0600-\u06FF]/.test(q.question_text_ur) ? "rtl" : "ltr"}
                           className="font-urdu text-xl sm:text-2xl text-slate-900 bg-slate-50/70 px-3.5 py-2 rounded-xl border border-slate-200/70 overflow-x-auto"
                           dangerouslySetInnerHTML={{ __html: formatMarkdownPreview(q.question_text_ur) }}
                         />
@@ -4927,9 +5096,24 @@ export default function QuestionBankManager({
                                 />
                               </div>
 
-                              <div className="w-14 h-14 bg-white rounded-lg border border-slate-200 p-1 flex items-center justify-center shadow-2xs my-0.5">
+                              <div className="relative group w-16 h-16 bg-white rounded-lg border border-slate-200 p-1 flex items-center justify-center shadow-2xs my-0.5">
                                 {opt.image_url ? (
-                                  <img src={opt.image_url} alt={opt.label} className="max-w-full max-h-full object-contain" />
+                                  <>
+                                    <img
+                                      src={opt.image_url}
+                                      alt={opt.label}
+                                      onClick={() => setLightboxFigure({ url: opt.image_url, title: `Option ${opt.label || String.fromCharCode(65 + oIdx)}`, subtitle: editingQuestion ? `#QB-${editingQuestion.id}` : "New Question" })}
+                                      className="max-w-full max-h-full object-contain cursor-zoom-in"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => setLightboxFigure({ url: opt.image_url, title: `Option ${opt.label || String.fromCharCode(65 + oIdx)}`, subtitle: editingQuestion ? `#QB-${editingQuestion.id}` : "New Question" })}
+                                      className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-900 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-xs cursor-pointer"
+                                      title="View enlarged figure"
+                                    >
+                                      <ZoomIn className="w-3 h-3" />
+                                    </button>
+                                  </>
                                 ) : (
                                   <span className="text-[9px] text-slate-300">Empty</span>
                                 )}
@@ -5706,8 +5890,32 @@ export default function QuestionBankManager({
                                 </p>
                               </div>
                             </div>
-                            <div className="text-[11px] text-teal-900 bg-teal-50/70 p-2.5 rounded-xl border border-teal-200/70">
-                              💡 <strong>Guidance:</strong> Write your specific question statement or scenario in the main Question Text above, then configure the candidate choices below.
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-1">
+                              <div className="space-y-1">
+                                <label className="text-[11px] font-bold text-slate-600 uppercase block">
+                                  Question Body / Stem (English)
+                                </label>
+                                <textarea
+                                  rows={3}
+                                  value={formData.question_text}
+                                  onChange={(e) => setFormData({ ...formData, question_text: e.target.value })}
+                                  placeholder="Enter the question body, pair, or problem statement (e.g. 5 : 25 :: 6 : ? or Doctor : Hospital :: Teacher : ?)..."
+                                  className="w-full px-3 py-2 text-sm text-slate-800 bg-slate-50/60 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-400"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <label className="text-[11px] font-bold text-emerald-700 uppercase block">
+                                  Question Body / Stem (Urdu — Optional)
+                                </label>
+                                <textarea
+                                  rows={3}
+                                  dir="rtl"
+                                  value={formData.question_text_ur}
+                                  onChange={(e) => setFormData({ ...formData, question_text_ur: e.target.value })}
+                                  placeholder="سوال کا متن یہاں درج کریں (اختیاری)..."
+                                  className="w-full px-3 py-2 text-lg font-urdu text-slate-800 bg-emerald-50/30 border border-emerald-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-400"
+                                />
+                              </div>
                             </div>
                           </>
                         );
@@ -6306,6 +6514,15 @@ export default function QuestionBankManager({
           onClose={() => setPreviewExamQuestion(null)}
         />
       )}
+
+      {/* Enhanced Figure Lightbox Modal */}
+      <FigureLightboxModal
+        isOpen={Boolean(lightboxFigure)}
+        imageUrl={lightboxFigure?.url || null}
+        title={lightboxFigure?.title}
+        subtitle={lightboxFigure?.subtitle}
+        onClose={() => setLightboxFigure(null)}
+      />
 
       {/* Floating Themed Action Toast */}
       {actionNotice && (

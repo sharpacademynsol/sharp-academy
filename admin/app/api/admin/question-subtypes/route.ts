@@ -37,12 +37,23 @@ export async function ensureSubtypesTable() {
     );
   `);
 
-  // Ensure all built-in subtypes exist without overwriting user-edited rows
+  await execute(`
+    CREATE TABLE IF NOT EXISTS question_subtypes_deleted (
+      code TEXT PRIMARY KEY,
+      deleted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+  `);
+
+  // Ensure all built-in subtypes exist without overwriting user-edited or deleted/renamed rows
   const existingRows = await query<{ code: string }>(`SELECT code FROM question_subtypes`);
   const existingCodes = new Set(existingRows.map((r) => String(r.code).toLowerCase()));
 
+  const deletedRows = await query<{ code: string }>(`SELECT code FROM question_subtypes_deleted`);
+  const deletedCodes = new Set(deletedRows.map((r) => String(r.code).toLowerCase()));
+
   for (const item of ALL_DEFAULT_SUBTYPES) {
-    if (!existingCodes.has(item.code.toLowerCase())) {
+    const codeLower = item.code.toLowerCase();
+    if (!existingCodes.has(codeLower) && !deletedCodes.has(codeLower)) {
       await execute(`
         INSERT OR IGNORE INTO question_subtypes (
           parent_type, code, label, label_ur, description, icon, is_system, sort_order
@@ -187,22 +198,65 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Subtype id is required" }, { status: 400 });
     }
 
+    const currentRows = await query<any>(`SELECT * FROM question_subtypes WHERE id = ?`, [id]);
+    const current = currentRows[0];
+    if (!current) {
+      return NextResponse.json({ error: "Subtype not found" }, { status: 404 });
+    }
+
     const label = String(body.label || "").trim();
     const labelUr = String(body.label_ur || "").trim();
     const description = String(body.description || "").trim();
     const icon = String(body.icon || "Sparkles").trim();
     const sortOrder = body.sort_order !== undefined ? Number(body.sort_order) : undefined;
+    const rawCode = body.code !== undefined ? String(body.code || "").trim() : current.code;
+    const nextCode = rawCode
+      ? rawCode.toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_-]/g, "_").replace(/_+/g, "_").slice(0, 48)
+      : current.code;
 
     if (!label) {
       return NextResponse.json({ error: "Subtype label is required" }, { status: 400 });
     }
 
+    if (nextCode !== current.code) {
+      const dup = await query<{ id: number }>(
+        `SELECT id FROM question_subtypes WHERE LOWER(code) = LOWER(?) AND id != ?`,
+        [nextCode, id]
+      );
+      if (dup.length > 0) {
+        return NextResponse.json(
+          { error: `Another sub-type already uses code '${nextCode}'.` },
+          { status: 400 }
+        );
+      }
+    }
+
     await execute(
       `UPDATE question_subtypes
-       SET label = ?, label_ur = ?, description = ?, icon = ?, sort_order = COALESCE(?, sort_order)
+       SET code = ?, label = ?, label_ur = ?, description = ?, icon = ?, sort_order = COALESCE(?, sort_order)
        WHERE id = ?`,
-      [label, labelUr, description, icon, sortOrder ?? null, id]
+      [nextCode, label, labelUr, description, icon, sortOrder ?? null, id]
     );
+
+    if (nextCode !== current.code) {
+      await execute(
+        `UPDATE question_direction_groups SET subtype_code = ? WHERE subtype_code = ?`,
+        [nextCode, current.code]
+      );
+      await execute(
+        `UPDATE question_bank
+         SET options_json = json_set(options_json, '$.sub_type', ?)
+         WHERE question_type = ? AND json_extract(options_json, '$.sub_type') = ?`,
+        [nextCode, current.parent_type, current.code]
+      );
+      if (current.is_system === 1 && current.code) {
+        await execute(
+          `INSERT OR IGNORE INTO question_subtypes_deleted (code) VALUES (?)`,
+          [String(current.code)]
+        );
+      }
+      await execute(`DELETE FROM question_subtypes_deleted WHERE LOWER(code) = LOWER(?)`, [nextCode]);
+    }
 
     const updated = await query(`SELECT * FROM question_subtypes WHERE id = ?`, [id]);
     return NextResponse.json({ success: true, subtype: updated[0] });
