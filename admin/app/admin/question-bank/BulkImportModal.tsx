@@ -476,7 +476,16 @@ export default function BulkImportModal({
       }
 
       const data = (await res.json()) as any;
-      setImportSuccess({ count: data.count || validQuestions.length });
+      const importedCount = data.count || validQuestions.length;
+      setImportSuccess({ count: importedCount });
+      setTimeout(() => {
+        setImportSuccess(null);
+        setParsedRows([]);
+        setFile(null);
+        setJsonText("");
+        onImportSuccess();
+        onClose();
+      }, 1500);
     } catch (err: any) {
       setErrorMessage("Import failed: " + (err.message || "Server error while importing"));
     } finally {
@@ -513,6 +522,30 @@ export default function BulkImportModal({
                 Writing questions into the database in optimized batch chunks. Please wait...
               </p>
             </div>
+          </div>
+        )}
+
+        {/* Full-Modal Success Overlay */}
+        {importSuccess && (
+          <div className="absolute inset-0 z-50 bg-white/95 backdrop-blur-xs flex flex-col items-center justify-center p-6 text-center space-y-4 animate-in fade-in duration-150">
+            <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center shadow-sm">
+              <CheckCircle2 className="w-9 h-9" />
+            </div>
+            <div className="space-y-1">
+              <h4 className="text-lg font-black text-slate-900 font-heading">
+                Bulk Import Completed Successfully!
+              </h4>
+              <p className="text-sm text-emerald-700 font-semibold">
+                {importSuccess.count.toLocaleString()} questions have been added to the Question Bank.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleFinishSuccess}
+              className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm transition cursor-pointer"
+            >
+              Done &amp; Refresh Bank
+            </button>
           </div>
         )}
 

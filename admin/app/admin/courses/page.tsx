@@ -1,6 +1,8 @@
 import { query, execute } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { PlusCircle, Trash2, CheckCircle2, XCircle } from "lucide-react";
+import CourseTrialButton from "./CourseTrialButton";
+import SubjectMultiSelect from "./SubjectMultiSelect";
 
 export const dynamic = "force-dynamic";
 
@@ -16,19 +18,34 @@ export default async function CoursesPage() {
   `);
 
   const categories = await query("SELECT id, name FROM course_categories");
-  const allSubjects = await query("SELECT id, name, code FROM subjects WHERE is_active = 1 ORDER BY name ASC");
+  const allSubjects = await query(`
+    SELECT s.id, s.name, s.code,
+      (SELECT COUNT(*) FROM subject_chapters sc WHERE sc.subject_id = s.id) as chapter_count,
+      (SELECT COUNT(*) FROM subject_topics st JOIN subject_chapters sc ON st.chapter_id = sc.id WHERE sc.subject_id = s.id) as topic_count
+    FROM subjects s
+    WHERE s.is_active = 1
+    ORDER BY s.name ASC
+  `);
   const courseSubjectsRaw = await query(`
-    SELECT cs.course_id, s.id as subject_id, s.name, s.code
+    SELECT cs.course_id, s.id as subject_id, s.name, s.code,
+      (SELECT COUNT(*) FROM subject_chapters sc WHERE sc.subject_id = s.id) as chapter_count,
+      (SELECT COUNT(*) FROM subject_topics st JOIN subject_chapters sc ON st.chapter_id = sc.id WHERE sc.subject_id = s.id) as topic_count
     FROM course_subjects cs
     JOIN subjects s ON cs.subject_id = s.id
     ORDER BY cs.sort_order ASC, s.name ASC
   `);
 
-  const subjectsByCourse = new Map<number, Array<{ id: number; name: string; code: string }>>();
+  const subjectsByCourse = new Map<number, Array<{ id: number; name: string; code: string; chapter_count: number; topic_count: number }>>();
   (Array.isArray(courseSubjectsRaw) ? courseSubjectsRaw : []).forEach((row: any) => {
     const cid = Number(row.course_id);
     if (!subjectsByCourse.has(cid)) subjectsByCourse.set(cid, []);
-    subjectsByCourse.get(cid)!.push({ id: Number(row.subject_id), name: row.name, code: row.code });
+    subjectsByCourse.get(cid)!.push({
+      id: Number(row.subject_id),
+      name: row.name,
+      code: row.code,
+      chapter_count: Number(row.chapter_count || 0),
+      topic_count: Number(row.topic_count || 0),
+    });
   });
 
   // Server Action: Add Course
@@ -42,9 +59,13 @@ export default async function CoursesPage() {
     const duration = formData.get("duration") || 12;
     const level = formData.get("level") || "Beginner";
     const summary = formData.get("summary") || "Professional program curriculum.";
-    const includesVerbal = formData.get("includes_verbal") ? 1 : 0;
-    const includesNonVerbal = formData.get("includes_non_verbal") ? 1 : 0;
     const subjectIds = formData.getAll("subject_ids").map((v) => Number(v)).filter(Boolean);
+
+    const selectedSubjs = subjectIds.length > 0
+      ? await query<{ id: number; code: string }>(`SELECT id, code FROM subjects WHERE id IN (${subjectIds.map(() => '?').join(',')})`, subjectIds)
+      : [];
+    const includesVerbal = selectedSubjs.some((s) => s.code === "VR") ? 1 : 0;
+    const includesNonVerbal = selectedSubjs.some((s) => s.code === "NVR") ? 1 : 0;
 
     if (title && code) {
       const res = await execute(`
@@ -66,6 +87,18 @@ export default async function CoursesPage() {
           );
         }
       }
+
+      if (newCourseId && includesVerbal === 1) {
+        const vlGroups = await query<{ direction_group_code: string; sub_type_code: string; sort_order: number }>(
+          `SELECT direction_group_code, sub_type_code, sort_order FROM vl_direction_groups ORDER BY sort_order ASC`
+        );
+        for (let i = 0; i < vlGroups.length; i++) {
+          await execute(
+            `INSERT OR IGNORE INTO course_intelligence_units (course_id, sub_type_code, direction_group_code, unit_order, practice_question_count, mastery_threshold_pct, is_required) VALUES (?, ?, ?, ?, 10, 70, 1)`,
+            [newCourseId, vlGroups[i].sub_type_code, vlGroups[i].direction_group_code, vlGroups[i].sort_order || i + 1]
+          );
+        }
+      }
     }
     revalidatePath("/admin/courses");
     revalidatePath("/admin/dashboard");
@@ -81,6 +114,21 @@ export default async function CoursesPage() {
         `INSERT OR IGNORE INTO course_subjects (course_id, subject_id, is_compulsory, sort_order) VALUES (?, ?, 1, 1)`,
         [courseId, subjectId]
       );
+      const subj = await query<{ code: string }>(`SELECT code FROM subjects WHERE id = ? LIMIT 1`, [subjectId]);
+      if (subj[0]?.code === "VR") {
+        await execute(`UPDATE courses SET includes_verbal = 1 WHERE id = ?`, [courseId]);
+        const vlGroups = await query<{ direction_group_code: string; sub_type_code: string; sort_order: number }>(
+          `SELECT direction_group_code, sub_type_code, sort_order FROM vl_direction_groups ORDER BY sort_order ASC`
+        );
+        for (let i = 0; i < vlGroups.length; i++) {
+          await execute(
+            `INSERT OR IGNORE INTO course_intelligence_units (course_id, sub_type_code, direction_group_code, unit_order, practice_question_count, mastery_threshold_pct, is_required) VALUES (?, ?, ?, ?, 10, 70, 1)`,
+            [courseId, vlGroups[i].sub_type_code, vlGroups[i].direction_group_code, vlGroups[i].sort_order || i + 1]
+          );
+        }
+      } else if (subj[0]?.code === "NVR") {
+        await execute(`UPDATE courses SET includes_non_verbal = 1 WHERE id = ?`, [courseId]);
+      }
     }
     revalidatePath("/admin/courses");
   }
@@ -92,6 +140,23 @@ export default async function CoursesPage() {
     const subjectId = Number(formData.get("subject_id"));
     if (courseId && subjectId) {
       await execute(`DELETE FROM course_subjects WHERE course_id = ? AND subject_id = ?`, [courseId, subjectId]);
+      const subj = await query<{ code: string }>(`SELECT code FROM subjects WHERE id = ? LIMIT 1`, [subjectId]);
+      if (subj[0]?.code === "VR") {
+        await execute(`UPDATE courses SET includes_verbal = 0 WHERE id = ?`, [courseId]);
+      } else if (subj[0]?.code === "NVR") {
+        await execute(`UPDATE courses SET includes_non_verbal = 0 WHERE id = ?`, [courseId]);
+      }
+    }
+    revalidatePath("/admin/courses");
+  }
+
+  // Server Action: Update Course Tuition Fee
+  async function updateCourseFee(formData: FormData) {
+    "use server";
+    const id = Number(formData.get("id"));
+    const fee = Math.max(0, Number(formData.get("regular_fee_pkr") || 0));
+    if (id) {
+      await execute("UPDATE courses SET regular_fee_pkr = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", [fee, id]);
     }
     revalidatePath("/admin/courses");
   }
@@ -152,31 +217,8 @@ export default async function CoursesPage() {
             <option value="Intermediate">Intermediate</option>
             <option value="Advanced">Advanced</option>
           </select>
+          <SubjectMultiSelect subjects={allSubjects} />
           <input type="text" name="summary" placeholder="Summary sentence" className="px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs md:col-span-4" />
-
-          {/* Assign Academic Subjects & Intelligence Modules */}
-          <div className="md:col-span-4 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-2.5">
-            <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider block">
-              Assign Subjects &amp; Intelligence Banks to This Course:
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {allSubjects.map((s: any) => (
-                <label key={s.id} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer hover:border-blue-300">
-                  <input type="checkbox" name="subject_ids" value={s.id} className="accent-blue-600" />
-                  <span className="font-mono text-[10px] font-bold text-blue-600">{s.code}</span>
-                  <span>{s.name}</span>
-                </label>
-              ))}
-              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 border border-teal-200 text-xs font-bold text-teal-800 cursor-pointer">
-                <input type="checkbox" name="includes_verbal" value="1" className="accent-teal-600" />
-                <span>+ Verbal Reasoning Bank</span>
-              </label>
-              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-50 border border-orange-200 text-xs font-bold text-orange-800 cursor-pointer">
-                <input type="checkbox" name="includes_non_verbal" value="1" className="accent-orange-600" />
-                <span>+ Non-Verbal Intelligence Bank</span>
-              </label>
-            </div>
-          </div>
 
           <div className="md:col-span-4 flex justify-end">
             <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-5 py-2.5 rounded-xl transition shadow-sm">
@@ -208,7 +250,19 @@ export default async function CoursesPage() {
                 <td className="p-4">
                   <strong className="text-slate-900 block text-sm">{c.title}</strong>
                   <span className="text-slate-400 text-[11px]">{c.duration_weeks} Weeks • {c.level || 'All Levels'}</span>
-                  {/* Assigned Subjects & Intelligence Badges */}
+                  <div>
+                    <CourseTrialButton
+                      courseId={Number(c.id)}
+                      courseCode={c.code}
+                      courseTitle={c.title}
+                      trialEnabled={Number(c.trial_enabled ?? 1)}
+                      trialDays={Number(c.trial_days ?? 7)}
+                      trialLessonsLimit={Number(c.trial_lessons_limit ?? 1)}
+                      trialChaptersLimit={Number(c.trial_chapters_limit ?? 1)}
+                      trialTopicsLimit={Number(c.trial_topics_limit ?? 2)}
+                    />
+                  </div>
+                  {/* Assigned Subjects (Symmetrical Hierarchy Chips) */}
                   <div className="flex flex-wrap items-center gap-1 mt-1.5">
                     {(subjectsByCourse.get(Number(c.id)) || []).map((subj) => (
                       <form key={subj.id} action={removeSubjectFromCourse} className="inline">
@@ -219,20 +273,10 @@ export default async function CoursesPage() {
                           title={`Click to remove ${subj.name} from ${c.code}`}
                           className="px-2 py-0.5 rounded-md bg-blue-50 hover:bg-rose-50 text-blue-700 hover:text-rose-700 border border-blue-200 text-[10px] font-bold transition cursor-pointer"
                         >
-                          {subj.code}: {subj.name} ×
+                          {subj.code}: {subj.name} ({subj.chapter_count} {subj.topic_count > 0 ? `Ch • ${subj.topic_count} Topics` : "Units"}) ×
                         </button>
                       </form>
                     ))}
-                    {Boolean(c.includes_verbal) && (
-                      <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 text-[10px] font-bold">
-                        Verbal Bank
-                      </span>
-                    )}
-                    {Boolean(c.includes_non_verbal) && (
-                      <span className="px-2 py-0.5 rounded-md bg-orange-50 text-orange-800 border border-orange-200 text-[10px] font-bold">
-                        Non-Verbal Bank
-                      </span>
-                    )}
                     <form action={assignSubjectToCourse} className="inline-flex items-center gap-1 ml-1">
                       <input type="hidden" name="course_id" value={c.id} />
                       <select name="subject_id" className="px-1.5 py-0.5 rounded border border-slate-200 bg-white text-[10px] font-semibold text-slate-600">
@@ -240,7 +284,9 @@ export default async function CoursesPage() {
                         {allSubjects
                           .filter((s: any) => !(subjectsByCourse.get(Number(c.id)) || []).some((cs) => cs.id === Number(s.id)))
                           .map((s: any) => (
-                            <option key={s.id} value={s.id}>{s.code} - {s.name}</option>
+                            <option key={s.id} value={s.id}>
+                              {s.code} - {s.name} ({Number(s.chapter_count || 0)} {Number(s.topic_count || 0) > 0 ? `Ch / ${s.topic_count} Topics` : "Units"})
+                            </option>
                           ))}
                       </select>
                       <button type="submit" className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-blue-600 hover:text-white text-[10px] font-bold text-slate-600 transition cursor-pointer">
@@ -250,7 +296,26 @@ export default async function CoursesPage() {
                   </div>
                 </td>
                 <td className="p-4 text-slate-600 font-medium">{c.category_name}</td>
-                <td className="p-4 font-bold text-slate-900 font-mono">Rs {Number(c.regular_fee_pkr).toLocaleString()}</td>
+                <td className="p-4">
+                  <form action={updateCourseFee} className="inline-flex items-center gap-1.5">
+                    <input type="hidden" name="id" value={c.id} />
+                    <span className="text-slate-400 font-bold text-[11px]">Rs</span>
+                    <input
+                      type="number"
+                      name="regular_fee_pkr"
+                      min={0}
+                      step={100}
+                      defaultValue={Number(c.regular_fee_pkr || 0)}
+                      className="w-24 px-2 py-1 rounded-lg border border-slate-200 font-mono font-bold text-slate-900 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    />
+                    <button
+                      type="submit"
+                      className="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 text-[10px] font-bold transition cursor-pointer"
+                    >
+                      Save
+                    </button>
+                  </form>
+                </td>
                 <td className="p-4 text-slate-600">
                   <span className="font-semibold">{c.modules_count} Modules</span> / {c.batches_count} Batches
                 </td>

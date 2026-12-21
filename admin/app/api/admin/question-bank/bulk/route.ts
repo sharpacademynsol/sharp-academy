@@ -80,3 +80,34 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: err.message || "Failed to bulk import questions" }, { status: 500 });
   }
 }
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const body = (await req.json()) as any;
+    const rawIds = Array.isArray(body?.ids) ? body.ids : [];
+    const ids = rawIds
+      .map((id: any) => Number(id))
+      .filter((id: number) => Number.isInteger(id) && id > 0);
+
+    if (ids.length === 0) {
+      return NextResponse.json({ error: "No valid question IDs provided" }, { status: 400 });
+    }
+
+    let deletedCount = 0;
+    const CHUNK_SIZE = 50;
+    for (let i = 0; i < ids.length; i += CHUNK_SIZE) {
+      const chunk = ids.slice(i, i + CHUNK_SIZE);
+      const placeholders = chunk.map(() => "?").join(", ");
+      const res = await execute(
+        `DELETE FROM question_bank WHERE id IN (${placeholders})`,
+        chunk
+      );
+      deletedCount += Number(res.changes || 0);
+    }
+
+    return NextResponse.json({ success: true, deletedCount });
+  } catch (err: any) {
+    console.error("[API Question Bank Bulk Delete Error]", err);
+    return NextResponse.json({ error: err.message || "Failed to delete selected questions" }, { status: 500 });
+  }
+}

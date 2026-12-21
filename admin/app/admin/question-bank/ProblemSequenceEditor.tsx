@@ -1,11 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
-import { ArrowLeft, ArrowRight, Plus, X, GripVertical } from "lucide-react";
+import { ArrowLeft, ArrowRight, Plus, X, GripVertical, Shapes, Edit3 } from "lucide-react";
+import DiagramCanvasModal, { DiagramData, DiagramNode, DiagramSvgPreview } from "./DiagramCanvasModal";
 
 export type ProblemSequenceItem =
   | { id: string; kind: "image"; image_url: string; label?: string }
-  | { id: string; kind: "symbol"; text: string };
+  | { id: string; kind: "symbol"; text: string }
+  | { id: string; kind: "diagram"; width: number; height: number; nodes: DiagramNode[] };
 
 interface ProblemSequenceEditorProps {
   items: ProblemSequenceItem[];
@@ -34,7 +36,7 @@ export function applyGroupSequencePattern(
   problemImages: string[]
 ): ProblemSequenceItem[] | null {
   if (!Array.isArray(templateSequence) || templateSequence.length === 0) return null;
-  if (!templateSequence.some((i) => i.kind === "symbol")) return null;
+  if (!templateSequence.some((i) => i.kind === "symbol" || i.kind === "diagram")) return null;
 
   let imgIdx = 0;
   const mapped: ProblemSequenceItem[] = [];
@@ -50,6 +52,14 @@ export function applyGroupSequencePattern(
         });
         imgIdx++;
       }
+    } else if (item.kind === "diagram") {
+      mapped.push({
+        id: `mapped_diag_${i}`,
+        kind: "diagram",
+        width: item.width,
+        height: item.height,
+        nodes: item.nodes.map((n) => ({ ...n })),
+      });
     } else {
       mapped.push({
         id: `mapped_sym_${i}`,
@@ -78,11 +88,26 @@ export default function ProblemSequenceEditor({
 }: ProblemSequenceEditorProps) {
   const [customText, setCustomText] = useState("");
   const [dragIdx, setDragIdx] = useState<number | null>(null);
+  const [editingIdx, setEditingIdx] = useState<number | null>(null);
+  const [editingText, setEditingText] = useState("");
+  const [diagramModalIdx, setDiagramModalIdx] = useState<number | "new" | null>(null);
 
   const addSymbol = (sym: string) => {
     const trimmed = sym.trim();
     if (!trimmed) return;
     onChange([...items, { id: uid(), kind: "symbol", text: trimmed }]);
+  };
+
+  const updateSymbolText = (idx: number, nextText: string) => {
+    const trimmed = nextText.trim();
+    if (!trimmed) return;
+    onChange(
+      items.map((it, i) =>
+        i === idx && it.kind === "symbol" ? { ...it, text: trimmed } : it
+      )
+    );
+    setEditingIdx(null);
+    setEditingText("");
   };
 
   const addShape = () => {
@@ -142,24 +167,39 @@ export default function ProblemSequenceEditor({
               <span>Shape</span>
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setDiagramModalIdx("new")}
+            className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold flex items-center gap-1 cursor-pointer transition"
+            title="Design a graphical arrangement with boxes, lines, arrows, triangles, circles, and text values"
+          >
+            <Shapes className="w-3.5 h-3.5" />
+            <span>+ Visual Diagram Canvas</span>
+          </button>
         </div>
       </div>
 
-      {/* Custom Text / Symbol Input */}
-      <div className="flex items-center gap-2">
-        <input
-          type="text"
+      {/* Custom Multi-Line Text / Symbol Input */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-2">
+        <textarea
+          rows={3}
           value={customText}
           onChange={(e) => setCustomText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") {
+            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
               e.preventDefault();
               addSymbol(customText);
               setCustomText("");
             }
           }}
-          placeholder="Insert custom text or symbol (e.g. IS TO, AS, ➔)..."
-          className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-400"
+          onBlur={() => {
+            if (customText.trim()) {
+              addSymbol(customText);
+              setCustomText("");
+            }
+          }}
+          placeholder="Insert custom text or multi-line statement (press Enter for new line, Ctrl+Enter or '+ Add Text' to insert)..."
+          className="flex-1 min-h-[76px] px-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 resize-y leading-relaxed"
         />
         <button
           type="button"
@@ -167,7 +207,7 @@ export default function ProblemSequenceEditor({
             addSymbol(customText);
             setCustomText("");
           }}
-          className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer"
+          className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer shrink-0 transition"
         >
           + Add Text
         </button>
@@ -180,10 +220,15 @@ export default function ProblemSequenceEditor({
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-slate-50/80 border border-slate-200/80">
-          {items.map((item, idx) => (
+          {items.map((item, idx) => {
+            const isWideBlock =
+              item.kind === "diagram" ||
+              (item.kind === "symbol" &&
+                (item.text.includes("\n") || item.text.length > 20 || editingIdx === idx));
+            return (
             <div
               key={item.id}
-              draggable
+              draggable={editingIdx !== idx}
               onDragStart={() => setDragIdx(idx)}
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => {
@@ -192,7 +237,11 @@ export default function ProblemSequenceEditor({
                   setDragIdx(null);
                 }
               }}
-              className={`group relative flex flex-col items-center gap-1 p-1.5 rounded-xl border transition cursor-grab active:cursor-grabbing ${
+              className={`group relative flex flex-col gap-1 p-2 rounded-xl border transition ${
+                editingIdx === idx ? "" : "cursor-grab active:cursor-grabbing"
+              } ${
+                isWideBlock ? "w-full items-stretch" : "items-center"
+              } ${
                 item.kind === "symbol" && item.text === "?"
                   ? "bg-amber-50 border-amber-300 border-dashed"
                   : item.kind === "symbol"
@@ -212,7 +261,21 @@ export default function ProblemSequenceEditor({
                 </button>
               </div>
 
-              {item.kind === "image" ? (
+              {item.kind === "diagram" ? (
+                <div className="w-full space-y-2 p-1">
+                  <div className="max-w-lg">
+                    <DiagramSvgPreview width={item.width} height={item.height} nodes={item.nodes} />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDiagramModalIdx(idx)}
+                    className="px-3 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Edit3 className="w-3 h-3" />
+                    <span>Edit Diagram on Canvas</span>
+                  </button>
+                </div>
+              ) : item.kind === "image" ? (
                 <div className="w-14 h-14 flex items-center justify-center p-1">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -221,19 +284,67 @@ export default function ProblemSequenceEditor({
                     className="max-h-full max-w-full object-contain pointer-events-none"
                   />
                 </div>
+              ) : editingIdx === idx ? (
+                <div className="p-1.5 space-y-2 w-full" onMouseDown={(e) => e.stopPropagation()}>
+                  <textarea
+                    rows={8}
+                    value={editingText}
+                    onChange={(e) => setEditingText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                        e.preventDefault();
+                        updateSymbolText(idx, editingText);
+                      } else if (e.key === "Escape") {
+                        setEditingIdx(null);
+                      }
+                    }}
+                    onBlur={() => {
+                      if (editingText.trim()) {
+                        updateSymbolText(idx, editingText);
+                      } else {
+                        setEditingIdx(null);
+                      }
+                    }}
+                    className="w-full min-h-[140px] px-3 py-2 text-xs sm:text-sm font-mono font-semibold text-slate-800 bg-white border border-indigo-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 resize-y leading-relaxed"
+                    autoFocus
+                  />
+                  <div className="flex items-center justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setEditingIdx(null)}
+                      className="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateSymbolText(idx, editingText)}
+                      className="px-3 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold cursor-pointer"
+                    >
+                      Save
+                    </button>
+                  </div>
+                </div>
               ) : (
                 <div
-                  className={`h-14 px-2 flex items-center justify-center font-black ${
+                  onClick={() => {
+                    setEditingIdx(idx);
+                    setEditingText(item.text);
+                  }}
+                  title="Click to edit text"
+                  className={`min-h-14 flex items-center cursor-text hover:bg-white/70 rounded-lg transition ${
                     item.text === "?"
-                      ? "text-xl text-amber-600"
-                      : "text-lg text-slate-800"
+                      ? "px-2 py-1.5 justify-center text-xl font-black text-amber-600"
+                      : item.text.length <= 3 && !item.text.includes("\n")
+                      ? "px-2 py-1.5 justify-center text-lg font-black text-slate-800"
+                      : "w-full px-4 py-3 justify-start font-mono text-xs sm:text-sm font-semibold text-slate-800 whitespace-pre overflow-x-auto bg-white/60 border border-indigo-100"
                   }`}
                 >
                   {item.text}
                 </div>
               )}
 
-              <div className="flex items-center gap-1 pt-0.5">
+              <div className={`flex items-center gap-1 pt-0.5 ${isWideBlock ? "justify-end" : ""}`}>
                 <button
                   type="button"
                   disabled={idx === 0}
@@ -254,8 +365,41 @@ export default function ProblemSequenceEditor({
                 </button>
               </div>
             </div>
-          ))}
+          );
+          })}
         </div>
+      )}
+
+      {diagramModalIdx !== null && (
+        <DiagramCanvasModal
+          initialData={
+            diagramModalIdx !== "new" && items[diagramModalIdx]?.kind === "diagram"
+              ? {
+                  width: (items[diagramModalIdx] as any).width,
+                  height: (items[diagramModalIdx] as any).height,
+                  nodes: (items[diagramModalIdx] as any).nodes,
+                }
+              : null
+          }
+          onClose={() => setDiagramModalIdx(null)}
+          onSave={(data: DiagramData) => {
+            if (diagramModalIdx === "new") {
+              onChange([
+                ...items,
+                { id: uid(), kind: "diagram", width: data.width, height: data.height, nodes: data.nodes },
+              ]);
+            } else {
+              onChange(
+                items.map((it, i) =>
+                  i === diagramModalIdx
+                    ? { id: it.id, kind: "diagram", width: data.width, height: data.height, nodes: data.nodes }
+                    : it
+                )
+              );
+            }
+            setDiagramModalIdx(null);
+          }}
+        />
       )}
     </div>
   );

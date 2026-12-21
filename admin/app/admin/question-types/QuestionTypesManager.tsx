@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import NonVerbalSlicerModal from "../question-bank/NonVerbalSlicerModal";
 import ProblemSequenceEditor, { ProblemSequenceItem, imagesToSequence } from "../question-bank/ProblemSequenceEditor";
+import WorkedExampleCard from "../question-bank/WorkedExampleCard";
 
 export interface QuestionDirectionGroupNode {
   id: number;
@@ -1289,82 +1290,7 @@ export default function QuestionTypesManager({
                                             <summary className="inline-flex items-center gap-1.5 font-bold text-indigo-700 hover:text-indigo-900 cursor-pointer select-none">
                                               <span>View Worked Example &amp; Solution</span>
                                             </summary>
-                                            <div className="mt-2 p-3 rounded-xl bg-white border border-indigo-100 space-y-2.5">
-                                              {ex.prompt && <div className="text-slate-900">{renderBilingualLines(ex.prompt)}</div>}
-                                              {ex.prompt_ur && (
-                                                <div dir="rtl" className="font-urdu text-lg leading-loose text-slate-900">
-                                                  {renderUrduWithLtrRuns(ex.prompt_ur)}
-                                                </div>
-                                              )}
-                                              {Array.isArray(ex.problem_sequence) && ex.problem_sequence.length > 0 ? (
-                                                <div className="space-y-1">
-                                                  <div className="text-[10px] font-bold uppercase text-slate-500">Problem Figures:</div>
-                                                  <div className="flex flex-wrap items-center gap-2">
-                                                    {ex.problem_sequence.map((item: any, sIdx: number) =>
-                                                      item.kind === "image" ? (
-                                                        <div key={item.id || sIdx} className="w-14 h-14 rounded-lg border border-slate-200 bg-slate-50 p-1 flex items-center justify-center">
-                                                          <img src={item.image_url} alt={item.label || `Fig ${sIdx + 1}`} className="max-h-full max-w-full object-contain" />
-                                                        </div>
-                                                      ) : (
-                                                        <span
-                                                          key={item.id || sIdx}
-                                                          className={`px-2 py-1 rounded-lg font-black ${
-                                                            item.text === "?"
-                                                              ? "w-14 h-14 border-2 border-dashed border-amber-400 bg-amber-50 text-amber-600 text-lg flex items-center justify-center"
-                                                              : "text-lg text-slate-700"
-                                                          }`}
-                                                        >
-                                                          {item.text}
-                                                        </span>
-                                                      )
-                                                    )}
-                                                  </div>
-                                                </div>
-                                              ) : Array.isArray(ex.problem_images) && ex.problem_images.length > 0 ? (
-                                                <div className="space-y-1">
-                                                  <div className="text-[10px] font-bold uppercase text-slate-500">Problem Figures:</div>
-                                                  <div className="flex flex-wrap gap-2">
-                                                    {ex.problem_images.map((img: string, pIdx: number) => (
-                                                      <div key={pIdx} className="w-14 h-14 rounded-lg border border-slate-200 bg-slate-50 p-1 flex items-center justify-center">
-                                                        <img src={img} alt={`Fig ${pIdx + 1}`} className="max-h-full max-w-full object-contain" />
-                                                      </div>
-                                                    ))}
-                                                  </div>
-                                                </div>
-                                              ) : null}
-                                              {Array.isArray(ex.options) && ex.options.length > 0 && (
-                                                ex.options.some((o: any) => typeof o === "object" && o?.image_url) ? (
-                                                  <div className="space-y-1">
-                                                    <div className="text-[10px] font-bold uppercase text-slate-500">Answer Figures:</div>
-                                                    <div className="flex flex-wrap gap-2">
-                                                      {ex.options.map((o: any, oIdx: number) => (
-                                                        <div key={o.id || oIdx} className="w-14 rounded-lg border border-slate-200 bg-slate-50 p-1 flex flex-col items-center">
-                                                          <span className="text-[10px] font-black text-slate-700">{o.label || String.fromCharCode(65 + oIdx)}</span>
-                                                          {o.image_url && <img src={o.image_url} alt={o.label || "Opt"} className="h-10 w-10 object-contain" />}
-                                                        </div>
-                                                      ))}
-                                                    </div>
-                                                  </div>
-                                                ) : (
-                                                  <div className="text-slate-600">
-                                                    <span className="font-bold">Options:</span>{" "}
-                                                    {ex.options.map((o: any) => (typeof o === "string" ? o : o?.text || o?.label)).join(" | ")}
-                                                  </div>
-                                                )
-                                              )}
-                                              {ex.answer && <div className="font-bold text-emerald-700">Answer: {ex.answer}</div>}
-                                              {(ex.explanation || ex.explanation_ur) && (
-                                                <div className="text-slate-600 space-y-1">
-                                                  <div className="font-bold text-slate-700">Solution:</div>
-                                                  {ex.explanation && renderBilingualLines(ex.explanation, true)}
-                                                  {ex.explanation_ur && (
-                                                    <div dir="rtl" className="font-urdu text-base sm:text-lg leading-loose text-slate-800">
-                                                      {renderUrduWithLtrRuns(ex.explanation_ur)}
-                                                    </div>
-                                                  )}
-                                                </div>
-                                              )}
-                                            </div>
+                                            <WorkedExampleCard example={ex} />
                                           </details>
                                         );
                                       })()}
@@ -1520,6 +1446,30 @@ export default function QuestionTypesManager({
               </div>
             </div>
 
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="block text-[11px] font-bold text-slate-600 uppercase">Example Question / Prompt (English)</label>
+                <textarea
+                  rows={3}
+                  value={groupExPrompt}
+                  onChange={(e) => setGroupExPrompt(e.target.value)}
+                  placeholder="e.g. 4 : 16 :: 7 : ? or Examine the sequence below..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white resize-y"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-[11px] font-bold text-emerald-700 uppercase">Example Question / Prompt (Urdu — Optional)</label>
+                <textarea
+                  rows={3}
+                  dir="rtl"
+                  value={groupExPromptUr}
+                  onChange={(e) => setGroupExPromptUr(e.target.value)}
+                  placeholder="اردو مثال کا سوال (اختیاری)..."
+                  className="w-full px-3 py-1.5 rounded-xl border border-emerald-200 font-urdu text-lg bg-white resize-y"
+                />
+              </div>
+            </div>
+
             <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs font-extrabold text-slate-700 uppercase tracking-wider">
@@ -1595,28 +1545,6 @@ export default function QuestionTypesManager({
               )}
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-bold text-slate-600 uppercase">Example Question / Prompt (English)</label>
-                  <textarea
-                    rows={2}
-                    value={groupExPrompt}
-                    onChange={(e) => setGroupExPrompt(e.target.value)}
-                    placeholder="e.g. 4 : 16 :: 7 : ? or Examine the sequence below..."
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-bold text-emerald-700 uppercase">Example Question / Prompt (Urdu — Optional)</label>
-                  <textarea
-                    rows={2}
-                    dir="rtl"
-                    value={groupExPromptUr}
-                    onChange={(e) => setGroupExPromptUr(e.target.value)}
-                    placeholder="اردو مثال کا سوال (اختیاری)..."
-                    className="w-full px-3 py-1.5 rounded-xl border border-emerald-200 font-urdu text-lg bg-white"
-                  />
-                </div>
-
                 {groupExVisualOptions.length === 0 ? (
                   <div className="lg:col-span-2 space-y-2 bg-white p-3.5 rounded-xl border border-teal-200">
                     <div className="flex flex-wrap items-center justify-between gap-2">

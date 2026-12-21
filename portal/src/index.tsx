@@ -3,8 +3,18 @@ import { Layout } from './Layout';
 import { Hono } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
 import katex from 'katex';
+import { registerVerbalLearningRoutes } from './verbalLearning';
+import {
+  hashPassword,
+  verifyPassword,
+  setStudentSessionCookie,
+  clearStudentSessionCookie,
+  getSessionStudent,
+  getCourseAccessState,
+} from './auth';
 
 const app = new Hono<{ Bindings: { DB: D1Database; FILES: R2Bucket } }>();
+registerVerbalLearningRoutes(app);
 
 // RTL detection regex for Arabic, Urdu, Persian, Pashto, Hebrew
 function isRTLText(text?: string): boolean {
@@ -86,6 +96,48 @@ function renderRichText(str?: string) {
     .replace(/`([^\`]+)`/g, '<code class="bg-slate-100 text-blue-700 px-1 py-0.5 rounded font-mono text-xs">$1</code>')
     .replace(/!\[(.*?)\]\((.*?)\)/g, '<img src="$2" alt="$1" class="max-h-56 max-w-full rounded-xl border border-slate-200 my-2 object-contain bg-white p-1 shadow-sm" />');
   return raw(formatted);
+}
+
+function escapeSvgText(s: any): string {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderDiagramSvg(item: any) {
+  const w = Number(item?.width || 640);
+  const h = Number(item?.height || 280);
+  const nodes: any[] = Array.isArray(item?.nodes) ? item.nodes : [];
+  const markerId = `arr_${Math.random().toString(36).slice(2, 8)}`;
+  const body = nodes.map((n) => {
+    const stroke = escapeSvgText(n.stroke || '#475569');
+    const fill = escapeSvgText(n.fill || '#f8fafc');
+    const sw = Number(n.strokeWidth || 2);
+    if (n.type === 'line' || n.type === 'arrow') {
+      const marker = n.type === 'arrow' ? ` marker-end="url(#${markerId})"` : '';
+      return `<line x1="${Number(n.x)}" y1="${Number(n.y)}" x2="${Number(n.x2 ?? n.x + 120)}" y2="${Number(n.y2 ?? n.y)}" stroke="${stroke}" stroke-width="${sw}" stroke-linecap="round"${marker} />`;
+    }
+    if (n.type === 'box') {
+      const txt = n.text ? `<text x="${Number(n.x) + Number(n.w) / 2}" y="${Number(n.y) + Number(n.h) / 2}" text-anchor="middle" dominant-baseline="central" font-size="${Number(n.fontSize || 24)}" font-weight="800" fill="#0f172a">${escapeSvgText(n.text)}</text>` : '';
+      return `<g><rect x="${Number(n.x)}" y="${Number(n.y)}" width="${Number(n.w)}" height="${Number(n.h)}" rx="12" ry="12" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />${txt}</g>`;
+    }
+    if (n.type === 'circle') {
+      const cx = Number(n.x) + Number(n.w) / 2;
+      const cy = Number(n.y) + Number(n.h) / 2;
+      const txt = n.text ? `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="${Number(n.fontSize || 20)}" font-weight="800" fill="#0f172a">${escapeSvgText(n.text)}</text>` : '';
+      return `<g><ellipse cx="${cx}" cy="${cy}" rx="${Number(n.w) / 2}" ry="${Number(n.h) / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" />${txt}</g>`;
+    }
+    if (n.type === 'triangle') {
+      const pts = `${Number(n.x) + Number(n.w) / 2},${Number(n.y)} ${Number(n.x) + Number(n.w)},${Number(n.y) + Number(n.h)} ${Number(n.x)},${Number(n.y) + Number(n.h)}`;
+      const txt = n.text ? `<text x="${Number(n.x) + Number(n.w) / 2}" y="${Number(n.y) + Number(n.h) * 0.65}" text-anchor="middle" dominant-baseline="central" font-size="${Number(n.fontSize || 18)}" font-weight="800" fill="#0f172a">${escapeSvgText(n.text)}</text>` : '';
+      return `<g><polygon points="${pts}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" stroke-linejoin="round" />${txt}</g>`;
+    }
+    return `<text x="${Number(n.x)}" y="${Number(n.y)}" dominant-baseline="hanging" font-size="${Number(n.fontSize || 24)}" font-weight="800" fill="${stroke}">${escapeSvgText(n.text || '')}</text>`;
+  }).join('');
+
+  return raw(`<svg viewBox="0 0 ${w} ${h}" class="w-full max-w-xl h-auto bg-white rounded-xl border border-slate-200" xmlns="http://www.w3.org/2000/svg"><defs><marker id="${markerId}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" /></marker></defs>${body}</svg>`);
 }
 
 // 1. Edge-Stream Proxy for Educational Materials & Images from Cloudflare R2
@@ -447,8 +499,8 @@ app.get('/', async (c) => {
                 <button
                   type="button"
                   class={`hero-tab text-left p-3.5 rounded-xl transition-all duration-300 ${sIdx === 0
-                      ? "bg-white/15 border-t-2 border-t-amber-400 border-x border-b border-white/20 opacity-100 shadow-xl shadow-black/40 ring-1 ring-white/20"
-                      : "bg-slate-950/70 border border-white/10 opacity-35 hover:opacity-75"
+                    ? "bg-white/15 border-t-2 border-t-amber-400 border-x border-b border-white/20 opacity-100 shadow-xl shadow-black/40 ring-1 ring-white/20"
+                    : "bg-slate-950/70 border border-white/10 opacity-35 hover:opacity-75"
                     } group focus:outline-none cursor-pointer`}
                   data-tab-target={String(sIdx)}
                 >
@@ -1425,7 +1477,8 @@ app.get('/courses/:slug', async (c) => {
       ORDER BY cs.sort_order ASC, s.name ASC
     `).bind(course.id).all();
     const chapRes = await db.prepare(`
-      SELECT sc.*
+      SELECT sc.*,
+        (SELECT COUNT(*) FROM subject_topics st WHERE st.chapter_id = sc.id) as topic_count
       FROM subject_chapters sc
       JOIN course_subjects cs ON sc.subject_id = cs.subject_id
       WHERE cs.course_id = ?
@@ -1437,10 +1490,15 @@ app.get('/courses/:slug', async (c) => {
       if (!chapMap.has(sid)) chapMap.set(sid, []);
       chapMap.get(sid)!.push(ch);
     });
-    assignedSubjects = (subjRes.results || []).map((s: any) => ({
-      ...s,
-      chapters: chapMap.get(Number(s.id)) || []
-    }));
+    assignedSubjects = (subjRes.results || []).map((s: any) => {
+      const chapters = chapMap.get(Number(s.id)) || [];
+      const totalTopics = chapters.reduce((acc: number, c: any) => acc + Number(c.topic_count || 0), 0);
+      return {
+        ...s,
+        chapters,
+        total_topics: totalTopics,
+      };
+    });
   } catch { }
 
   const isCadet = course.code === 'CAD-101';
@@ -1527,18 +1585,30 @@ app.get('/courses/:slug', async (c) => {
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {assignedSubjects.map((subj: any) => (
                     <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
-                      <div class="flex items-center gap-2">
-                        <span class="px-2 py-0.5 rounded bg-blue-600 text-white font-mono text-[10px] font-bold">
-                          {subj.code}
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                          <span class="px-2 py-0.5 rounded bg-blue-600 text-white font-mono text-[10px] font-bold">
+                            {subj.code}
+                          </span>
+                          <h3 class="font-bold text-sm text-slate-900">{subj.name}</h3>
+                        </div>
+                        <span class="text-[10px] font-bold text-slate-500">
+                          {subj.chapters.length} {subj.total_topics > 0 ? `Ch • ${subj.total_topics} Topics` : 'Units'}
                         </span>
-                        <h3 class="font-bold text-sm text-slate-900">{subj.name}</h3>
                       </div>
                       {subj.chapters.length > 0 ? (
-                        <ul class="space-y-1 text-xs text-slate-600 pl-1">
+                        <ul class="space-y-1 text-xs text-slate-600 pl-1 max-h-48 overflow-y-auto">
                           {subj.chapters.map((ch: any) => (
-                            <li class="flex items-start gap-1.5">
-                              <span class="font-mono text-[10px] font-bold text-indigo-600 mt-0.5">U{ch.chapter_number}</span>
-                              <span>{ch.title}</span>
+                            <li class="flex items-start justify-between gap-1.5">
+                              <div class="flex items-start gap-1.5">
+                                <span class="font-mono text-[10px] font-bold text-indigo-600 mt-0.5">
+                                  {Number(ch.topic_count || 0) > 0 ? `Ch ${ch.chapter_number}` : `U${ch.chapter_number}`}
+                                </span>
+                                <span>{ch.title}</span>
+                              </div>
+                              {Number(ch.topic_count || 0) > 0 && (
+                                <span class="text-[10px] font-bold text-teal-700 shrink-0">{ch.topic_count} Topics</span>
+                              )}
                             </li>
                           ))}
                         </ul>
@@ -1692,8 +1762,11 @@ app.get('/courses/:slug', async (c) => {
               </div>
 
               <div class="space-y-3">
+                <a href={`/admissions?course=${course.id}&mode=trial`} class="block text-center w-full bg-teal-600 hover:bg-teal-700 text-white font-black py-3.5 rounded-xl text-sm transition shadow-md shadow-teal-600/20">
+                  Start 7-Day Free Trial (Instant Preview)
+                </a>
                 <a href={`/admissions?course=${course.id}`} class="block text-center w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black py-3.5 rounded-xl text-sm transition shadow-md shadow-blue-600/30">
-                  Apply for Admission Now
+                  Apply for Full Admission Now
                 </a>
                 <a href="/schedules" class="block text-center w-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-3 rounded-xl text-xs transition">
                   Check Class Timetables
@@ -1799,28 +1872,51 @@ app.get('/admissions', async (c) => {
   const db = c.env.DB;
   const courseParam = c.req.query('course');
   const batchParam = c.req.query('batch');
+  const modeParam = c.req.query('mode') === 'trial' ? 'trial' : 'full';
 
   const { results: batches } = await db.prepare(`
-    SELECT b.id, b.name, b.batch_code, b.mode, c.id as course_id, c.title as course_title, c.regular_fee_pkr, c.code as course_code
+    SELECT b.id, b.name, b.batch_code, b.mode,
+           c.id as course_id, c.title as course_title, c.regular_fee_pkr, c.code as course_code,
+           COALESCE(c.trial_enabled, 1) as trial_enabled,
+           COALESCE(c.trial_days, 7) as trial_days,
+           COALESCE(c.trial_lessons_limit, 1) as trial_lessons_limit,
+           COALESCE(c.trial_chapters_limit, 1) as trial_chapters_limit,
+           COALESCE(c.trial_topics_limit, 2) as trial_topics_limit,
+           c.trial_allowed_topics_json
     FROM batches b
     JOIN courses c ON b.course_id = c.id
     WHERE b.status IN ('enrolling', 'upcoming')
     ORDER BY b.id ASC
   `).all();
 
+  const defaultBatch: any = (batches || []).find((b: any) => batchParam === String(b.id) || courseParam === String(b.course_id)) || (batches || [])[0] || null;
+  const defaultTrialEnabled = defaultBatch ? Boolean(defaultBatch.trial_enabled) : true;
+  const defaultTrialDays = defaultBatch ? Number(defaultBatch.trial_days || 7) : 7;
+  const defaultTrialLessons = defaultBatch ? Number(defaultBatch.trial_lessons_limit ?? 1) : 1;
+  const defaultTrialChapters = defaultBatch ? Number(defaultBatch.trial_chapters_limit ?? 1) : 1;
+  const defaultTrialTopics = defaultBatch ? Number(defaultBatch.trial_topics_limit ?? 2) : 2;
+  let defaultSpecificCount = 0;
+  try {
+    const parsed = JSON.parse(defaultBatch?.trial_allowed_topics_json || '[]');
+    if (Array.isArray(parsed)) defaultSpecificCount = parsed.length;
+  } catch {}
+  const defaultTrialSummary = defaultSpecificCount > 0
+    ? `${defaultTrialDays}-day preview: ${defaultTrialLessons} lesson(s) & ${defaultSpecificCount} selected topic(s).`
+    : `${defaultTrialDays}-day preview: ${defaultTrialLessons} lesson(s), ${defaultTrialChapters} chapter(s) & ${defaultTrialTopics} topic(s) per chapter.`;
+
   return c.html(
-    <Layout title="Online Student Admission Registration | Sharp Academy">
+    <Layout title="Online Student Admission & Free Trial | Sharp Academy">
       <div class="max-w-4xl mx-auto px-4 py-12">
 
         <div class="text-center mb-10 max-w-2xl mx-auto">
           <span class="text-blue-700 bg-blue-100 font-bold text-xs uppercase tracking-wider px-3 py-1 rounded-full border border-blue-200">
-            Admissions Fall 2026
+            Admissions &amp; Free Trial
           </span>
           <h1 class="text-3xl md:text-5xl font-black text-slate-900 font-heading mt-3">
-            Student Admission Application
+            Student Admission &amp; Trial Registration
           </h1>
           <p class="text-slate-600 text-sm mt-2">
-            Reserve your seat in the upcoming Admission Prep, Academic Coaching, or Digital Skills batch.
+            First select your target program to view its Free Trial offer or apply for Full Admission.
           </p>
         </div>
 
@@ -1830,9 +1926,68 @@ app.get('/admissions', async (c) => {
           <div class="lg:col-span-8">
             <form action="/api/admissions/submit" method="post" class="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm space-y-6">
 
-              <div class="border-b border-slate-100 pb-4">
-                <h3 class="text-base font-bold text-slate-900 font-heading">Applicant Information</h3>
-                <p class="text-xs text-slate-500">Provide accurate details for registration and roll number allocation.</p>
+              {/* Step 1: Select Target Program & Batch FIRST */}
+              <div class="border-b border-slate-100 pb-5">
+                <h3 class="text-base font-bold text-slate-900 font-heading mb-1">1. Select Target Program &amp; Batch *</h3>
+                <p class="text-xs text-slate-500 mb-3">Choose a course to see its Free Trial offer and fee details.</p>
+                <select id="adm-batch-select" name="batch_id" required class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm bg-white font-medium">
+                  <option value="">-- Choose an Enrolling Batch --</option>
+                  {(batches || []).map((b: any) => {
+                    let specificCount = 0;
+                    try {
+                      const p = JSON.parse(b.trial_allowed_topics_json || '[]');
+                      if (Array.isArray(p)) specificCount = p.length;
+                    } catch {}
+                    return (
+                      <option
+                        value={b.id}
+                        selected={batchParam === String(b.id) || courseParam === String(b.course_id)}
+                        data-trial-enabled={String(b.trial_enabled ?? 1)}
+                        data-trial-days={String(b.trial_days ?? 7)}
+                        data-trial-lessons={String(b.trial_lessons_limit ?? 1)}
+                        data-trial-chapters={String(b.trial_chapters_limit ?? 1)}
+                        data-trial-topics={String(b.trial_topics_limit ?? 2)}
+                        data-trial-specific={String(specificCount)}
+                      >
+                        [{b.course_code}] {b.course_title} - {b.name} ({b.mode}) - Rs {Number(b.regular_fee_pkr).toLocaleString()}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
+              {/* Step 2: Dynamic Enrollment Mode / Trial Offer for Selected Course */}
+              <div class="border-b border-slate-100 pb-5">
+                <h3 class="text-base font-bold text-slate-900 font-heading">2. Enrollment Offer for Selected Course</h3>
+                <p class="text-xs text-slate-500">Choose between the course&apos;s Free Trial preview or Full Admission.</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+                  <label
+                    id="adm-trial-card"
+                    class={`flex items-start gap-3 p-4 rounded-2xl border-2 border-teal-200 bg-teal-50/50 cursor-pointer hover:border-teal-400 transition ${defaultTrialEnabled ? '' : 'hidden'}`}
+                  >
+                    <input id="adm-mode-trial" type="radio" name="enrollment_type" value="trial" checked={defaultTrialEnabled && modeParam === 'trial'} class="mt-1 accent-teal-600" />
+                    <div>
+                      <strong id="adm-trial-title" class="text-xs font-black text-teal-900 block">
+                        {defaultTrialDays}-Day Free Trial (Instant Access)
+                      </strong>
+                      <span id="adm-trial-desc" class="text-[11px] text-teal-700 block mt-0.5">
+                        {defaultTrialSummary} No fee slip needed.
+                      </span>
+                    </div>
+                  </label>
+                  <label class="flex items-start gap-3 p-4 rounded-2xl border-2 border-blue-200 bg-blue-50/50 cursor-pointer hover:border-blue-400 transition">
+                    <input id="adm-mode-full" type="radio" name="enrollment_type" value="full" checked={!defaultTrialEnabled || modeParam === 'full'} class="mt-1 accent-blue-600" />
+                    <div>
+                      <strong class="text-xs font-black text-blue-900 block">Full Admission Enrollment</strong>
+                      <span class="text-[11px] text-blue-700 block mt-0.5">Submit application &amp; upload fee slip for admin verification and full LMS access.</span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              <div class="border-b border-slate-100 pb-2">
+                <h3 class="text-base font-bold text-slate-900 font-heading">3. Student Account &amp; Profile</h3>
+                <p class="text-xs text-slate-500">Sign in later using your Email, Phone, CNIC, or B-Form Number.</p>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -1845,8 +2000,16 @@ app.get('/admissions', async (c) => {
                   <input type="email" name="email" required placeholder="student@example.com" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
                 </div>
                 <div>
+                  <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">LMS Portal Password *</label>
+                  <input type="password" name="password" required minlength={6} placeholder="Min 6 characters" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
+                </div>
+                <div>
                   <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">WhatsApp / Mobile Number *</label>
                   <input type="tel" name="phone" required placeholder="03001234567" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">CNIC / B-Form Number</label>
+                  <input type="text" name="cnic_or_bform" placeholder="35202-1234567-1" class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm font-mono" />
                 </div>
                 <div>
                   <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">City of Residence *</label>
@@ -1854,27 +2017,50 @@ app.get('/admissions', async (c) => {
                 </div>
               </div>
 
-              <div>
-                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Select Target Program & Batch *</label>
-                <select name="batch_id" required class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm bg-white font-medium">
-                  <option value="">-- Choose an Enrolling Batch --</option>
-                  {(batches || []).map((b: any) => (
-                    <option value={b.id} selected={batchParam === String(b.id) || courseParam === String(b.course_id)}>
-                      [{b.course_code}] {b.course_title} - {b.name} ({b.mode}) - Rs {Number(b.regular_fee_pkr).toLocaleString()}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
               <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs text-slate-600">
-                <span class="font-bold text-slate-900 block mb-1">Fee & Registration Note</span>
-                Upon submission, you will receive your unique Student Registration Number and fee voucher. Payment slips can be uploaded online or deposited at our campus desk.
+                <span class="font-bold text-slate-900 block mb-1">Fee &amp; Trial Policy</span>
+                Trial access limits are configured per course by administration. Full Admission unlocks all chapters, question banks, and mock exams once your fee slip is verified.
               </div>
 
               <button type="submit" class="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-black py-4 rounded-xl shadow-lg shadow-blue-600/30 transition text-base">
-                Submit Admission Application &rarr;
+                Complete Registration &rarr;
               </button>
             </form>
+            <script dangerouslySetInnerHTML={{
+              __html: `
+                (function() {
+                  var sel = document.getElementById('adm-batch-select');
+                  var trialCard = document.getElementById('adm-trial-card');
+                  var trialTitle = document.getElementById('adm-trial-title');
+                  var trialDesc = document.getElementById('adm-trial-desc');
+                  var radioTrial = document.getElementById('adm-mode-trial');
+                  var radioFull = document.getElementById('adm-mode-full');
+                  if (!sel || !trialCard) return;
+                  function syncTrialOffer() {
+                    var opt = sel.options[sel.selectedIndex];
+                    if (!opt || !opt.value) return;
+                    var enabled = opt.getAttribute('data-trial-enabled') !== '0';
+                    var days = opt.getAttribute('data-trial-days') || '7';
+                    var lessons = opt.getAttribute('data-trial-lessons') || '1';
+                    var chapters = opt.getAttribute('data-trial-chapters') || '1';
+                    var topics = opt.getAttribute('data-trial-topics') || '2';
+                    var specific = Number(opt.getAttribute('data-trial-specific') || '0');
+                    if (enabled) {
+                      trialCard.classList.remove('hidden');
+                      trialTitle.textContent = days + '-Day Free Trial (Instant Access)';
+                      trialDesc.textContent = (specific > 0
+                        ? days + '-day preview: ' + lessons + ' lesson(s) & ' + specific + ' selected topic(s).'
+                        : days + '-day preview: ' + lessons + ' lesson(s), ' + chapters + ' chapter(s) & ' + topics + ' topic(s) per chapter.') + ' No fee slip needed.';
+                    } else {
+                      trialCard.classList.add('hidden');
+                      if (radioFull) radioFull.checked = true;
+                      if (radioTrial) radioTrial.checked = false;
+                    }
+                  }
+                  sel.addEventListener('change', syncTrialOffer);
+                })();
+              `
+            }} />
           </div>
 
           {/* Right: Academy Standards & Guarantees */}
@@ -1923,47 +2109,87 @@ app.post('/api/admissions/submit', async (c) => {
   const body = await c.req.parseBody();
   const db = c.env.DB;
   const regNo = 'REG-' + Math.floor(100000 + Math.random() * 900000);
+  const email = String(body.email || '').trim().toLowerCase();
+  const password = String(body.password || 'student123');
+  const enrollmentType = String(body.enrollment_type || 'full') === 'trial' ? 'trial' : 'full';
+  const isTrial = enrollmentType === 'trial';
+  const trialExpiresAt = isTrial ? new Date(Date.now() + 7 * 86400 * 1000).toISOString() : null;
 
   try {
+    const pwHash = await hashPassword(password);
+
+    const cnicOrBform = String(body.cnic_or_bform || '').trim() || null;
+
     // 1. Insert or get student user
-    let user: any = await db.prepare('SELECT id FROM users WHERE email = ?').bind(body.email).first();
+    let user: any = await db.prepare('SELECT id, password_hash FROM users WHERE LOWER(email) = ?').bind(email).first();
     if (!user) {
       const res = await db.prepare(`
-        INSERT INTO users (email, phone, password_hash, full_name, role, city) 
-        VALUES (?, ?, 'student_temp_hash', ?, 'student', ?)
-      `).bind(body.email, body.phone, body.full_name, body.city || 'Lahore').run();
-      user = { id: res.meta.last_row_id };
+        INSERT INTO users (email, phone, cnic_or_bform, password_hash, full_name, role, city, is_active) 
+        VALUES (?, ?, ?, ?, ?, 'student', ?, 1)
+      `).bind(email, body.phone, cnicOrBform, pwHash, body.full_name, body.city || 'Lahore').run();
+      user = { id: Number(res.meta.last_row_id) };
+    } else if (user.password_hash === 'student_temp_hash' || !user.password_hash) {
+      await db.prepare(`UPDATE users SET password_hash = ?, full_name = ?, phone = ?, cnic_or_bform = COALESCE(?, cnic_or_bform) WHERE id = ?`)
+        .bind(pwHash, body.full_name, body.phone, cnicOrBform, user.id).run();
+    } else if (cnicOrBform) {
+      await db.prepare(`UPDATE users SET cnic_or_bform = COALESCE(cnic_or_bform, ?) WHERE id = ?`)
+        .bind(cnicOrBform, user.id).run();
     }
 
-    // 2. Get batch fee
+    // 2. Get batch fee & course trial settings
     const batch: any = await db.prepare(`
-      SELECT b.id, c.regular_fee_pkr FROM batches b JOIN courses c ON b.course_id = c.id WHERE b.id = ?
+      SELECT b.id, b.course_id, c.regular_fee_pkr,
+             COALESCE(c.trial_enabled, 1) as trial_enabled,
+             COALESCE(c.trial_days, 7) as trial_days
+      FROM batches b JOIN courses c ON b.course_id = c.id WHERE b.id = ?
     `).bind(body.batch_id).first();
 
     const fee = batch?.regular_fee_pkr || 25000;
+    const effectiveTrial = isTrial && Boolean(batch?.trial_enabled ?? 1);
+    const effectiveDays = Number(batch?.trial_days || 7);
+    const effectiveExpiresAt = effectiveTrial ? new Date(Date.now() + effectiveDays * 86400 * 1000).toISOString() : null;
+    const effectiveEnrollmentType = effectiveTrial ? 'trial' : 'full';
+    const status = effectiveTrial ? 'trial' : 'pending';
 
     // 3. Create registration
     await db.prepare(`
-      INSERT INTO registrations (registration_no, student_id, batch_id, status, total_fee_pkr, net_payable_pkr)
-      VALUES (?, ?, ?, 'pending', ?, ?)
-    `).bind(regNo, user.id, body.batch_id, fee, fee).run();
+      INSERT INTO registrations (registration_no, student_id, batch_id, status, enrollment_type, trial_expires_at, total_fee_pkr, net_payable_pkr)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(regNo, user.id, body.batch_id, status, effectiveEnrollmentType, effectiveExpiresAt, fee, fee).run();
+
+    // 4. Sign student into LMS immediately
+    setStudentSessionCookie(c, Number(user.id));
 
     return c.html(
-      <Layout title="Registration Received | Sharp Academy">
+      <Layout title={isTrial ? "Free Trial Activated | Sharp Academy" : "Registration Received | Sharp Academy"}>
         <div class="max-w-xl mx-auto px-4 py-20 text-center">
-          <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-2xl font-black mb-4">
+          <div class={`w-16 h-16 rounded-full flex items-center justify-center mx-auto text-2xl font-black mb-4 ${isTrial ? 'bg-teal-100 text-teal-700' : 'bg-emerald-100 text-emerald-600'}`}>
             ✓
           </div>
-          <h1 class="text-3xl font-black text-slate-900 font-heading">Application Submitted!</h1>
-          <p class="text-slate-600 mt-2 text-sm">Your admission registration has been successfully recorded.</p>
+          <h1 class="text-3xl font-black text-slate-900 font-heading">
+            {isTrial ? '7-Day Free Trial Activated!' : 'Application Submitted!'}
+          </h1>
+          <p class="text-slate-600 mt-2 text-sm">
+            {isTrial
+              ? 'Your trial account is ready and signed in. Start previewing Lesson 1 and the first 2 Verbal Reasoning units right now.'
+              : 'Your admission application has been recorded and you are signed in. Upload your fee payment slip to unlock full LMS access.'}
+          </p>
           <div class="bg-slate-50 border border-slate-200 rounded-2xl p-6 mt-6 font-mono text-left text-xs space-y-2">
             <div><span class="text-slate-400">Application No:</span> <strong class="text-slate-900">{regNo}</strong></div>
-            <div><span class="text-slate-400">Student:</span> <strong class="text-slate-900">{body.full_name}</strong></div>
-            <div><span class="text-slate-400">Status:</span> <strong class="text-amber-600 font-sans uppercase">Pending Fee Verification</strong></div>
+            <div><span class="text-slate-400">Student:</span> <strong class="text-slate-900">{body.full_name}</strong> ({email})</div>
+            <div>
+              <span class="text-slate-400">Status:</span>{' '}
+              <strong class={isTrial ? 'text-teal-700 font-sans uppercase' : 'text-amber-600 font-sans uppercase'}>
+                {isTrial ? '7-Day Free Trial (Limited LMS Access)' : 'Pending Fee Slip Upload'}
+              </strong>
+            </div>
           </div>
-          <div class="mt-8">
-            <a href={`/admissions/upload?reg=${regNo}`} class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-3 rounded-xl text-sm transition shadow-md inline-block mr-3">Upload Payment Slip Now &rarr;</a><a href="/" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-6 py-3 rounded-xl text-sm transition inline-block">
-              Back to Home
+          <div class="mt-8 flex flex-wrap gap-3 justify-center">
+            <a href="/portal/lms" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 py-3 rounded-xl text-sm transition shadow-md inline-block">
+              {isTrial ? 'Enter Free Trial Classroom →' : 'Open Student LMS →'}
+            </a>
+            <a href={`/admissions/upload?reg=${regNo}`} class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-3 rounded-xl text-sm transition shadow-md inline-block">
+              Upload Payment Slip &rarr;
             </a>
           </div>
         </div>
@@ -2321,7 +2547,9 @@ app.get('/exam/:examId', async (c) => {
                                       <div class="text-[10px] font-bold uppercase text-slate-500">Problem Figures:</div>
                                       <div class="flex flex-wrap items-center gap-2">
                                         {ex.problem_sequence.map((item: any, pIdx: number) =>
-                                          item.kind === "image" ? (
+                                          item.kind === "diagram" ? (
+                                            <div class="w-full">{renderDiagramSvg(item)}</div>
+                                          ) : item.kind === "image" ? (
                                             <div class="w-16 h-16 rounded-lg border border-slate-200 bg-slate-50 p-1 flex items-center justify-center">
                                               <img src={item.image_url} alt={item.label || `Example ${pIdx + 1}`} class="max-h-full max-w-full object-contain" />
                                             </div>
@@ -2612,7 +2840,7 @@ app.get('/exam/:examId', async (c) => {
                       {qType === "non_verbal" && (() => {
                         const problemImages: string[] = Array.isArray(optData.problem_images) ? optData.problem_images : [];
                         let effectiveSeq: any[] | null = null;
-                        if (Array.isArray(optData.problem_sequence) && optData.problem_sequence.some((i: any) => i.kind === "symbol")) {
+                        if (Array.isArray(optData.problem_sequence) && optData.problem_sequence.some((i: any) => i.kind === "symbol" || i.kind === "diagram")) {
                           effectiveSeq = optData.problem_sequence;
                         } else if (optData.group_code && problemImages.length > 0) {
                           const grp = directionGroupMap.get(String(optData.group_code));
@@ -2655,7 +2883,9 @@ app.get('/exam/:examId', async (c) => {
                                 </span>
                                 <div class="flex flex-wrap items-center justify-center gap-3 py-2">
                                   {effectiveSeq.map((item: any, sIdx: number) =>
-                                    item.kind === "image" ? (
+                                    item.kind === "diagram" ? (
+                                      <div class="w-full flex justify-center">{renderDiagramSvg(item)}</div>
+                                    ) : item.kind === "image" ? (
                                       <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl border border-slate-200 bg-white p-2 flex items-center justify-center shadow-xs">
                                         <img src={item.image_url} alt={item.label || `Figure ${sIdx + 1}`} class="max-h-full max-w-full object-contain" />
                                       </div>
@@ -3858,22 +4088,22 @@ app.post('/api/exams/:examId/submit', async (c) => {
         <div class="space-y-4">
           {review.map((r, i) => (
             <div class={`p-6 rounded-2xl border ${r.evalStatus === 'correct'
-                ? 'bg-emerald-50/40 border-emerald-200'
-                : r.evalStatus === 'partial'
-                  ? 'bg-amber-50/40 border-amber-200'
-                  : r.evalStatus === 'pending_review'
-                    ? 'bg-purple-50/40 border-purple-200'
-                    : 'bg-red-50/40 border-red-200'
+              ? 'bg-emerald-50/40 border-emerald-200'
+              : r.evalStatus === 'partial'
+                ? 'bg-amber-50/40 border-amber-200'
+                : r.evalStatus === 'pending_review'
+                  ? 'bg-purple-50/40 border-purple-200'
+                  : 'bg-red-50/40 border-red-200'
               }`}>
               <div class="flex justify-between items-center mb-2">
                 <span class="font-bold text-xs uppercase text-slate-600">Question {i + 1} ({r.type.replace('_', ' ')})</span>
                 <span class={`text-xs font-bold px-2 py-0.5 rounded ${r.evalStatus === 'correct'
-                    ? 'bg-emerald-600 text-white'
-                    : r.evalStatus === 'partial'
-                      ? 'bg-amber-600 text-white'
-                      : r.evalStatus === 'pending_review'
-                        ? 'bg-purple-600 text-white'
-                        : 'bg-red-600 text-white'
+                  ? 'bg-emerald-600 text-white'
+                  : r.evalStatus === 'partial'
+                    ? 'bg-amber-600 text-white'
+                    : r.evalStatus === 'pending_review'
+                      ? 'bg-purple-600 text-white'
+                      : 'bg-red-600 text-white'
                   }`}>
                   {r.evalStatus === 'correct' && `✓ Correct (+${r.marks}/${r.maxMarks})`}
                   {r.evalStatus === 'partial' && `⚠️ Partial (+${r.marks}/${r.maxMarks})`}
@@ -3918,6 +4148,7 @@ app.post('/api/exams/:examId/submit', async (c) => {
 // 7. STUDENT AUTHENTICATION & LOGIN (/portal/login)
 // ============================================================================
 app.get('/portal/login', (c) => {
+  const err = c.req.query('error');
   return c.html(
     <Layout title="Student & Faculty Portal Sign In | Sharp Academy">
       <div class="max-w-md mx-auto px-4 py-20">
@@ -3927,25 +4158,36 @@ app.get('/portal/login', (c) => {
               S
             </div>
             <h1 class="text-2xl font-black text-slate-900 font-heading mt-4">Student LMS Portal</h1>
-            <p class="text-xs text-slate-500 mt-1">Sign in to access your digital classroom and exams.</p>
+            <p class="text-xs text-slate-500 mt-1">Sign in with your Email, Phone, CNIC, or B-Form Number.</p>
           </div>
+
+          {err && (
+            <div class="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold text-center">
+              {err === 'invalid' ? 'Invalid login credentials or password. Please try again.' : 'Please sign in to access your LMS classroom.'}
+            </div>
+          )}
 
           <form action="/api/auth/login" method="post" class="space-y-4">
             <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Student Email</label>
-              <input type="email" name="email" value="student@sharpacademy.pk" required class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Email / Phone / CNIC / B-Form</label>
+              <input type="text" name="identifier" placeholder="Email, 03001234567, or 35202-1234567-1" required class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Password</label>
-              <input type="password" name="password" value="student123" required class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <input type="password" name="password" placeholder="Enter your password" required class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
             </div>
             <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl text-sm transition shadow-md">
               Sign In to LMS
             </button>
           </form>
 
+          <div class="mt-5 flex items-center justify-between text-xs text-slate-500">
+            <a href="/admissions?mode=trial" class="font-bold text-teal-700 hover:underline">Start 7-Day Free Trial &rarr;</a>
+            <a href="/admissions" class="font-bold text-blue-600 hover:underline">New Admission &rarr;</a>
+          </div>
+
           <div class="mt-6 pt-6 border-t border-slate-100 text-center">
-            <a href="/portal/lms" class="inline-flex items-center gap-2 text-xs font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 px-4 py-2.5 rounded-xl transition">
+            <a href="/api/auth/demo" class="inline-flex items-center gap-2 text-xs font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 px-4 py-2.5 rounded-xl transition">
               <span>🚀 1-Click Instant Student Demo</span>
             </a>
           </div>
@@ -3955,12 +4197,55 @@ app.get('/portal/login', (c) => {
   );
 });
 
-app.post('/api/auth/login', async (c) => {
+app.get('/api/auth/demo', (c) => {
   setCookie(c, 'sharp_student_session', 'student_demo_token', {
     path: '/',
     maxAge: 86400 * 7,
-    httpOnly: true
+    httpOnly: true,
+    sameSite: 'Lax',
   });
+  return c.redirect('/portal/lms');
+});
+
+app.get('/portal/logout', (c) => {
+  clearStudentSessionCookie(c);
+  return c.redirect('/portal/login');
+});
+
+app.post('/api/auth/login', async (c) => {
+  const body = await c.req.parseBody();
+  const db = c.env.DB;
+  const rawIdentifier = String(body.identifier || body.email || '').trim();
+  const emailNorm = rawIdentifier.toLowerCase();
+  const digitsNorm = rawIdentifier.replace(/[\s-]/g, '');
+  const password = String(body.password || '');
+
+  if (!rawIdentifier) {
+    return c.redirect('/portal/login?error=invalid');
+  }
+
+  const user: any = await db
+    .prepare(`
+      SELECT id, password_hash, role, is_active
+      FROM users
+      WHERE LOWER(email) = ?
+         OR (phone IS NOT NULL AND REPLACE(REPLACE(phone, '-', ''), ' ', '') = ?)
+         OR (cnic_or_bform IS NOT NULL AND REPLACE(REPLACE(cnic_or_bform, '-', ''), ' ', '') = ?)
+      LIMIT 1
+    `)
+    .bind(emailNorm, digitsNorm, digitsNorm)
+    .first();
+
+  if (!user || !user.is_active) {
+    return c.redirect('/portal/login?error=invalid');
+  }
+
+  const valid = await verifyPassword(password, user.password_hash);
+  if (!valid) {
+    return c.redirect('/portal/login?error=invalid');
+  }
+
+  setStudentSessionCookie(c, Number(user.id));
   return c.redirect('/portal/lms');
 });
 
@@ -3969,44 +4254,35 @@ app.post('/api/auth/login', async (c) => {
 // ============================================================================
 app.get('/portal/lms', async (c) => {
   const db = c.env.DB;
+  const student = await getSessionStudent(c);
+  if (!student) {
+    return c.redirect('/portal/login?error=auth');
+  }
 
-  let student: any = null;
+  const studentId = Number(student.id);
   let enrolledCourses: any[] = [];
   let nextSchedule: any = null;
 
   try {
-    // 1. Fetch student info (Hamza Ali, id: 3)
-    student = await db.prepare('SELECT id, full_name, email, city, avatar_url FROM users WHERE role = "student" LIMIT 1').first();
-    const studentId = student?.id || 3;
-
-    // 2. Fetch enrolled courses with progress
+    // 1. Fetch student's actual registrations with payment slip status
     const coursesRes = await db.prepare(`
-      SELECT c.id, c.title, c.code, c.duration_weeks, b.name as batch_name, b.batch_code, b.mode,
+      SELECT
+        r.id as registration_id, r.registration_no, r.status as reg_status,
+        r.enrollment_type, r.trial_expires_at, r.admin_remarks, r.net_payable_pkr,
+        c.id, c.title, c.code, c.duration_weeks,
+        b.name as batch_name, b.batch_code, b.mode,
         (SELECT COUNT(*) FROM lessons l JOIN course_modules m ON l.module_id = m.id WHERE m.course_id = c.id) as total_lessons,
-        (SELECT COUNT(*) FROM student_lesson_progress p JOIN lessons l ON p.lesson_id = l.id JOIN course_modules m ON l.module_id = m.id WHERE m.course_id = c.id AND p.student_id = ? AND p.is_completed = 1) as completed_lessons
+        (SELECT COUNT(*) FROM student_lesson_progress p JOIN lessons l ON p.lesson_id = l.id JOIN course_modules m ON l.module_id = m.id WHERE m.course_id = c.id AND p.student_id = ? AND p.is_completed = 1) as completed_lessons,
+        (SELECT pt.slip_attachment_url FROM payment_transactions pt JOIN fee_invoices fi ON pt.invoice_id = fi.id WHERE fi.registration_id = r.id ORDER BY pt.id DESC LIMIT 1) as slip_url
       FROM registrations r
       JOIN batches b ON r.batch_id = b.id
       JOIN courses c ON b.course_id = c.id
       WHERE r.student_id = ?
+      ORDER BY r.id DESC
     `).bind(studentId, studentId).all();
     enrolledCourses = coursesRes.results || [];
 
-    // Fallback if no registration exists
-    if (enrolledCourses.length === 0) {
-      const fallbackCourse: any = await db.prepare('SELECT id, title, code, duration_weeks FROM courses WHERE id = 1').first();
-      if (fallbackCourse) {
-        enrolledCourses = [{
-          ...fallbackCourse,
-          batch_name: 'Evening Batch Alpha',
-          batch_code: 'FSW-2026-A',
-          mode: 'hybrid',
-          total_lessons: 4,
-          completed_lessons: 1
-        }];
-      }
-    }
-
-    // 3. Upcoming Schedule for Student
+    // 2. Upcoming Schedule for Student
     nextSchedule = await db.prepare(`
       SELECT s.day_of_week, s.start_time, s.end_time, s.room_number, s.live_meeting_url, c.title as course_title
       FROM batch_schedules s
@@ -4029,25 +4305,29 @@ app.get('/portal/lms', async (c) => {
             </span>
             <div class="flex items-center gap-4 mt-3">
               <img
-                src={student?.avatar_url || "https://api.dicebear.com/7.x/initials/svg?seed=Hamza%20Ali"}
-                alt={student?.full_name || "Student"}
+                src={student.avatar_url || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(student.full_name || 'Student')}`}
+                alt={student.full_name || "Student"}
                 class="w-14 h-14 rounded-full object-cover border-2 border-blue-400 shadow-md shrink-0"
               />
               <div>
                 <h1 class="text-3xl md:text-4xl font-black font-heading leading-tight">
-                  Welcome back, {student?.full_name || 'Hamza Ali'}! 👋
+                  Welcome back, {student.full_name}! 👋
                 </h1>
-                <span class="text-xs font-mono text-blue-300 font-bold">Student ID: #STU-0003</span>
+                <span class="text-xs font-mono text-blue-300 font-bold">
+                  Student ID: #STU-{String(studentId).padStart(4, '0')} • {student.email}
+                </span>
               </div>
             </div>
             <p class="text-slate-300 text-sm mt-1">
-              You are enrolled in active Fall 2026 academic sessions. Continue your classroom lectures below.
+              Manage your course enrollments, trial previews, fee verification status, and classroom lectures below.
             </p>
           </div>
-          <div class="flex items-center gap-3">
+          <div class="flex flex-wrap items-center gap-3">
             <a href="/portal/exams" class="bg-blue-600 hover:bg-blue-500 text-white px-5 py-3 rounded-2xl font-bold text-sm transition shadow-md flex items-center gap-2">
               <span>Online Exams Hub</span>
-              <span class="text-xs bg-white/20 px-2 py-0.5 rounded-full">1 Due</span>
+            </a>
+            <a href="/portal/logout" class="bg-white/10 hover:bg-white/20 text-white px-4 py-3 rounded-2xl font-bold text-xs transition border border-white/15">
+              Sign Out
             </a>
           </div>
         </div>
@@ -4075,53 +4355,110 @@ app.get('/portal/lms', async (c) => {
 
         {/* Enrolled Courses Grid */}
         <div class="mb-12">
-          <div class="flex items-center justify-between mb-6">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
             <div>
-              <h2 class="text-2xl font-black text-slate-900 font-heading">My Enrolled Programs & Classroom</h2>
-              <p class="text-xs text-slate-500 mt-0.5">Access lecture videos, study handouts, and track your progress.</p>
+              <h2 class="text-2xl font-black text-slate-900 font-heading">My Enrolled &amp; Trial Programs</h2>
+              <p class="text-xs text-slate-500 mt-0.5">Access lecture videos, study notes, and track your admission verification.</p>
             </div>
+            <a href="/admissions?mode=trial" class="bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-xs transition">
+              + Enroll / Start Free Trial
+            </a>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {enrolledCourses.map((c: any) => {
-              const total = c.total_lessons || 4;
-              const done = c.completed_lessons || 0;
-              const pct = Math.round((done / total) * 100);
+          {enrolledCourses.length === 0 ? (
+            <div class="bg-white rounded-3xl border border-slate-200 p-10 text-center space-y-4">
+              <h3 class="text-lg font-black text-slate-900">No Course Registrations Yet</h3>
+              <p class="text-xs text-slate-500 max-w-md mx-auto">
+                Start a 7-day free trial for instant limited access to any program, or apply for full admission.
+              </p>
+              <div class="flex justify-center gap-3">
+                <a href="/admissions?mode=trial" class="bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs px-5 py-3 rounded-xl transition">
+                  Start 7-Day Free Trial
+                </a>
+                <a href="/courses" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs px-5 py-3 rounded-xl transition">
+                  Browse Courses
+                </a>
+              </div>
+            </div>
+          ) : (
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+              {enrolledCourses.map((c: any) => {
+                const total = c.total_lessons || 0;
+                const done = c.completed_lessons || 0;
+                const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+                const st = String(c.reg_status || 'pending');
+                const isApproved = st === 'approved';
+                const isRejected = st === 'rejected';
+                const isTrial = st === 'trial';
+                const isUnderReview = st === 'pending_verification';
+                const daysLeft = c.trial_expires_at
+                  ? Math.max(0, Math.ceil((new Date(c.trial_expires_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
+                  : 7;
 
-              return (
-                <div class="bg-white rounded-3xl border border-slate-200/80 p-8 shadow-sm hover:shadow-md transition flex flex-col justify-between">
-                  <div>
-                    <div class="flex items-center justify-between mb-3">
-                      <span class="text-xs font-bold text-blue-600 uppercase tracking-wider bg-blue-50 px-3 py-1 rounded-lg">
-                        {c.code} • {c.mode || 'Hybrid'}
-                      </span>
-                      <span class="text-xs font-mono font-bold text-slate-400">{c.batch_code || 'Batch Alpha'}</span>
+                return (
+                  <div class="bg-white rounded-3xl border border-slate-200/80 p-8 shadow-sm hover:shadow-md transition flex flex-col justify-between">
+                    <div>
+                      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <span class="text-xs font-bold text-blue-600 uppercase tracking-wider bg-blue-50 px-3 py-1 rounded-lg">
+                          {c.code} • {c.mode || 'Hybrid'}
+                        </span>
+                        <span class={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full border ${
+                          isApproved ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                          isTrial ? 'bg-teal-50 text-teal-800 border-teal-200' :
+                          isUnderReview ? 'bg-indigo-50 text-indigo-700 border-indigo-200' :
+                          isRejected ? 'bg-rose-50 text-rose-700 border-rose-200' :
+                          'bg-amber-50 text-amber-800 border-amber-200'
+                        }`}>
+                          {isApproved ? '✓ Approved • Full Access' :
+                           isTrial ? `Free Trial • ${daysLeft}d Left (Limited)` :
+                           isUnderReview ? 'Fee Slip Under Review' :
+                           isRejected ? 'Rejected • Action Required' :
+                           'Pending Fee Slip'}
+                        </span>
+                      </div>
+
+                      <h3 class="text-xl font-bold text-slate-900 font-heading mt-2">{c.title}</h3>
+                      <p class="text-xs text-slate-500 mt-1">
+                        {c.batch_name} ({c.batch_code}) • Reg: <span class="font-mono font-bold text-slate-700">{c.registration_no}</span>
+                      </p>
+
+                      {isRejected && c.admin_remarks && (
+                        <div class="mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                          <strong>Admin Note:</strong> {c.admin_remarks}
+                        </div>
+                      )}
+
+                      {/* Progress Bar */}
+                      {total > 0 && (
+                        <div class="mt-6">
+                          <div class="flex justify-between text-xs font-bold text-slate-700 mb-2">
+                            <span>Curriculum Progress</span>
+                            <span>{done} of {total} Lectures ({pct}%)</span>
+                          </div>
+                          <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="h-full bg-blue-600 rounded-full transition-all duration-500" style={`width: ${pct}%`}></div>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
-                    <h3 class="text-xl font-bold text-slate-900 font-heading mt-2">{c.title}</h3>
-                    <p class="text-xs text-slate-500 mt-1">{c.batch_name || 'Evening Session'} • {c.duration_weeks || 12} Weeks Program</p>
-
-                    {/* Progress Bar */}
-                    <div class="mt-6">
-                      <div class="flex justify-between text-xs font-bold text-slate-700 mb-2">
-                        <span>Curriculum Progress</span>
-                        <span>{done} of {total} Lectures ({pct}%)</span>
-                      </div>
-                      <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
-                        <div class="h-full bg-blue-600 rounded-full transition-all duration-500" style={`width: ${pct}%`}></div>
-                      </div>
+                    <div class="mt-8 pt-6 border-t border-slate-100 flex flex-wrap items-center gap-3">
+                      {!isRejected && (
+                        <a href={`/portal/lms/course/${c.id}`} class="flex-1 text-center bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl text-xs sm:text-sm transition shadow-md shadow-blue-600/20">
+                          {isApproved ? 'Enter Full Classroom →' : 'Open Limited Preview →'}
+                        </a>
+                      )}
+                      {!isApproved && (
+                        <a href={`/admissions/upload?reg=${c.registration_no}`} class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-xl text-xs transition shadow-sm">
+                          {c.slip_url ? 'Re-upload Fee Slip' : 'Upload Fee Slip'}
+                        </a>
+                      )}
                     </div>
                   </div>
-
-                  <div class="mt-8 pt-6 border-t border-slate-100 flex items-center justify-between">
-                    <a href={`/portal/lms/course/${c.id}`} class="w-full text-center bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl text-sm transition shadow-md shadow-blue-600/20">
-                      Enter Digital Classroom &rarr;
-                    </a>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Academic Quick Actions */}
@@ -4172,9 +4509,70 @@ app.get('/portal/lms/course/:courseId', async (c) => {
   const activeLessonId = c.req.query('lesson');
   const db = c.env.DB;
 
+  const student = await getSessionStudent(c);
+  if (!student) {
+    return c.redirect('/portal/login?error=auth');
+  }
+  const studentId = Number(student.id);
+
   // 1. Course Details
   const course: any = await db.prepare('SELECT * FROM courses WHERE id = ?').bind(courseId).first();
   if (!course) return c.text('Course not found', 404);
+
+  // 1b. Access Gating (Full vs 7-Day Trial vs Locked/Rejected)
+  const accessState = await getCourseAccessState(db, studentId, courseId);
+  const { accessLevel, registration, trialDaysLeft } = accessState;
+
+  if (accessLevel === 'locked' || accessLevel === 'expired_trial' || accessLevel === 'rejected') {
+    return c.html(
+      <Layout title={`Access Restricted: ${course.title} | Sharp Academy LMS`}>
+        <div class="max-w-xl mx-auto px-4 py-20 text-center">
+          <div class="bg-white p-8 rounded-3xl border border-slate-200 shadow-lg space-y-4">
+            <div class="w-14 h-14 bg-amber-100 text-amber-700 rounded-2xl flex items-center justify-center text-2xl mx-auto">
+              🔒
+            </div>
+            <h1 class="text-2xl font-black text-slate-900 font-heading">
+              {accessLevel === 'expired_trial'
+                ? 'Your 7-Day Free Trial Has Expired'
+                : accessLevel === 'rejected'
+                  ? 'Admission / Fee Slip Requires Attention'
+                  : 'Enrollment Required for This Course'}
+            </h1>
+            <p class="text-xs text-slate-600 leading-relaxed">
+              {accessLevel === 'rejected' && registration?.admin_remarks
+                ? `Admin Note: ${registration.admin_remarks}`
+                : `Activate a 7-day free trial for limited preview, or upload your fee payment slip to unlock full access to ${course.title}.`}
+            </p>
+            <div class="flex flex-wrap justify-center gap-3 pt-2">
+              {registration?.registration_no && (
+                <a href={`/admissions/upload?reg=${registration.registration_no}`} class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-5 py-3 rounded-xl transition shadow-sm">
+                  Upload Fee Payment Slip &rarr;
+                </a>
+              )}
+              {accessLevel === 'locked' && (
+                <a href={`/admissions?course=${courseId}&mode=trial`} class="bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs px-5 py-3 rounded-xl transition shadow-sm">
+                  Start 7-Day Free Trial
+                </a>
+              )}
+              <a href="/portal/lms" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs px-5 py-3 rounded-xl transition">
+                Back to My LMS
+              </a>
+            </div>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
+
+  const isTrialMode = accessLevel === 'trial';
+  const trialLessonsLimit = Number(course.trial_lessons_limit ?? 1);
+  const trialChaptersLimit = Number(course.trial_chapters_limit ?? 1);
+  const trialTopicsLimit = Number(course.trial_topics_limit ?? 2);
+  let allowedTrialTopicIds: number[] = [];
+  try {
+    const parsed = JSON.parse(course.trial_allowed_topics_json || '[]');
+    if (Array.isArray(parsed)) allowedTrialTopicIds = parsed.map(Number).filter(Boolean);
+  } catch {}
 
   // 2. Fetch Modules with their Lessons
   const { results: modules } = await db.prepare(`
@@ -4189,7 +4587,11 @@ app.get('/portal/lms/course/:courseId', async (c) => {
     ORDER BY m.sort_order ASC, l.sort_order ASC
   `).bind(courseId).all();
 
-  // 3. Current active lesson
+  const allowedLessonIds = new Set(
+    (allLessons || []).slice(0, trialLessonsLimit).map((l: any) => String(l.id))
+  );
+
+  // 3. Current active lesson (if trial mode, only allow up to trialLessonsLimit)
   let currentLesson: any = null;
   if (activeLessonId) {
     currentLesson = allLessons?.find((l: any) => String(l.id) === String(activeLessonId));
@@ -4197,10 +4599,11 @@ app.get('/portal/lms/course/:courseId', async (c) => {
   if (!currentLesson && allLessons && allLessons.length > 0) {
     currentLesson = allLessons[0];
   }
+  const isLessonLockedByTrial = isTrialMode && currentLesson && !allowedLessonIds.has(String(currentLesson.id));
 
   // 4. Attachments for current lesson
   let attachments: any[] = [];
-  if (currentLesson) {
+  if (currentLesson && !isLessonLockedByTrial) {
     const attachRes = await db.prepare(`
       SELECT * FROM lesson_attachments WHERE lesson_id = ?
     `).bind(currentLesson.id).all();
@@ -4211,27 +4614,91 @@ app.get('/portal/lms/course/:courseId', async (c) => {
   let isCompleted = false;
   if (currentLesson) {
     const prog: any = await db.prepare(`
-      SELECT is_completed FROM student_lesson_progress WHERE student_id = 3 AND lesson_id = ?
-    `).bind(currentLesson.id).first();
+      SELECT is_completed FROM student_lesson_progress WHERE student_id = ? AND lesson_id = ?
+    `).bind(studentId, currentLesson.id).first();
     isCompleted = Boolean(prog?.is_completed);
   }
 
-  // 6. Course Assigned Subjects & Units
+  // 6. Course Assigned Subjects -> Chapters -> Topics (Synced 3-Level LMS Hierarchy)
   let lmsSubjects: any[] = [];
   try {
     const sRes = await db.prepare(`
-      SELECT s.id, s.name, s.code
+      SELECT s.id, s.name, s.code, s.description
       FROM course_subjects cs
       JOIN subjects s ON cs.subject_id = s.id
       WHERE cs.course_id = ? AND s.is_active = 1
       ORDER BY cs.sort_order ASC, s.name ASC
     `).bind(courseId).all();
-    lmsSubjects = sRes.results || [];
+
+    const chRes = await db.prepare(`
+      SELECT sc.*
+      FROM subject_chapters sc
+      JOIN course_subjects cs ON sc.subject_id = cs.subject_id
+      WHERE cs.course_id = ?
+      ORDER BY sc.chapter_number ASC, sc.sort_order ASC
+    `).bind(courseId).all();
+
+    let tpRows: any[] = [];
+    try {
+      const tpRes = await db.prepare(`
+        SELECT st.*,
+          CASE WHEN vg.direction_group_code IS NOT NULL THEN 1 ELSE 0 END as has_vl_notes,
+          p.lesson_status, p.best_score_pct
+        FROM subject_topics st
+        JOIN subject_chapters sc ON st.chapter_id = sc.id
+        JOIN course_subjects cs ON sc.subject_id = cs.subject_id
+        LEFT JOIN vl_direction_groups vg ON st.direction_group_code = vg.direction_group_code
+        LEFT JOIN learner_group_progress p
+          ON p.student_id = ? AND p.course_id = ? AND p.direction_group_code = st.direction_group_code
+        WHERE cs.course_id = ?
+        ORDER BY st.topic_number ASC, st.sort_order ASC
+      `).bind(studentId, courseId, courseId).all();
+      tpRows = tpRes.results || [];
+    } catch {}
+
+    const tpByCh = new Map<number, any[]>();
+    tpRows.forEach((t: any) => {
+      const cid = Number(t.chapter_id);
+      if (!tpByCh.has(cid)) tpByCh.set(cid, []);
+      tpByCh.get(cid)!.push(t);
+    });
+
+    const chBySubj = new Map<number, any[]>();
+    (chRes.results || []).forEach((ch: any) => {
+      const sid = Number(ch.subject_id);
+      if (!chBySubj.has(sid)) chBySubj.set(sid, []);
+      chBySubj.get(sid)!.push({
+        ...ch,
+        topics: tpByCh.get(Number(ch.id)) || [],
+      });
+    });
+
+    lmsSubjects = (sRes.results || []).map((s: any) => ({
+      ...s,
+      chapters: chBySubj.get(Number(s.id)) || [],
+    }));
+  } catch { }
+
+  // 7. Progressive Verbal Intelligence Units (if attached to this course)
+  let verbalUnits: any[] = [];
+  try {
+    const vuRes = await db.prepare(`
+      SELECT u.*, g.curriculum_id, g.title_en, g.title_ur, st.title_en AS sub_title_en,
+             p.lesson_status, p.best_score_pct
+      FROM course_intelligence_units u
+      JOIN vl_direction_groups g ON u.direction_group_code = g.direction_group_code
+      LEFT JOIN vl_sub_types st ON u.sub_type_code = st.sub_type_code
+      LEFT JOIN learner_group_progress p
+        ON p.student_id = ? AND p.course_id = u.course_id AND p.direction_group_code = u.direction_group_code
+      WHERE u.course_id = ?
+      ORDER BY u.unit_order ASC, u.id ASC
+    `).bind(studentId, courseId).all();
+    verbalUnits = vuRes.results || [];
   } catch { }
 
   return c.html(
     <Layout title={`Classroom: ${course.title} | Sharp Academy LMS`}>
-      <div class="bg-slate-900 text-white py-4 px-6 border-b border-slate-800 flex items-center justify-between">
+      <div class="bg-slate-900 text-white py-4 px-6 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-3">
           <a href="/portal/lms" class="text-xs font-bold text-slate-400 hover:text-white transition flex items-center gap-1">
             &larr; Back to LMS
@@ -4241,34 +4708,239 @@ app.get('/portal/lms/course/:courseId', async (c) => {
           <h1 class="text-sm font-bold text-white hidden md:block">{course.title}</h1>
         </div>
         <div class="flex items-center gap-2">
-          <span class="text-xs text-slate-400 font-mono">Interactive Classroom Mode</span>
+          {isTrialMode ? (
+            <span class="text-[11px] font-bold bg-teal-500/20 text-teal-300 border border-teal-400/30 px-2.5 py-1 rounded-full">
+              Free Trial Preview ({trialDaysLeft}d left)
+            </span>
+          ) : (
+            <span class="text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-2.5 py-1 rounded-full">
+              ✓ Full Admission Active
+            </span>
+          )}
         </div>
       </div>
 
+      {isTrialMode && (
+        <div class="bg-gradient-to-r from-teal-50 to-blue-50 border-b border-teal-200 px-6 py-3">
+          <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div class="text-teal-950">
+              <strong>Limited Trial Preview:</strong> Lesson 1 and the first 2 Verbal units are unlocked.
+              {registration?.status === 'pending_verification'
+                ? ' Your fee slip is currently under admin review.'
+                : ' Upload your fee payment slip to unlock all chapters, practice banks, and mock exams.'}
+            </div>
+            {registration?.registration_no && (
+              <a href={`/admissions/upload?reg=${registration.registration_no}`} class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3.5 py-1.5 rounded-lg transition shadow-xs whitespace-nowrap">
+                {registration?.status === 'pending_verification' ? 'View / Re-upload Slip' : 'Upload Fee Slip to Unlock →'}
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+
       <div class="max-w-7xl mx-auto px-4 py-8 grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Left 2 Cols: Video Player & Lecture Content */}
+        {/* Left 2 Cols: Synced Subject Curriculum, Intelligence Training & Lecture Content */}
         <div class="lg:col-span-2 space-y-6">
-          {(lmsSubjects.length > 0 || course.includes_verbal || course.includes_non_verbal) && (
-            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-wrap items-center gap-2">
-              <span class="text-[11px] font-black uppercase tracking-wider text-slate-500 mr-1">Enrolled Subjects:</span>
-              {lmsSubjects.map((s: any) => (
-                <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-800 border border-blue-200 text-xs font-bold">
-                  {s.code}: {s.name}
-                </span>
-              ))}
-              {Boolean(course.includes_verbal) && (
-                <span class="px-2.5 py-1 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 text-xs font-bold">
-                  Verbal Reasoning
-                </span>
-              )}
-              {Boolean(course.includes_non_verbal) && (
-                <span class="px-2.5 py-1 rounded-lg bg-orange-50 text-orange-800 border border-orange-200 text-xs font-bold">
-                  Non-Verbal Intelligence
-                </span>
-              )}
+          {lmsSubjects.length > 0 && (
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                  <span class="text-[10px] font-black uppercase tracking-wider text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded border border-blue-200">
+                    Synced Course Material
+                  </span>
+                  <h2 class="text-base font-black text-slate-900 mt-1 font-heading">
+                    Enrolled Subjects, Chapters &amp; Topics ({lmsSubjects.length} Subjects)
+                  </h2>
+                </div>
+              </div>
+
+              <div class="space-y-4">
+                {lmsSubjects.map((s: any) => (
+                  <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded-md bg-blue-600 text-white font-mono text-[10px] font-black">
+                          {s.code}
+                        </span>
+                        <h3 class="text-sm font-extrabold text-slate-900">{s.name}</h3>
+                      </div>
+                      <span class="text-[11px] font-bold text-slate-500">
+                        {s.chapters?.length || 0} {s.chapters?.some((c: any) => (c.topics?.length || 0) > 0) ? 'Chapters' : 'Units'}
+                      </span>
+                    </div>
+
+                    {(s.chapters || []).length > 0 && (
+                      <div class="space-y-2">
+                        {s.chapters.map((ch: any, chIdx: number) => {
+                          const topics = ch.topics || [];
+                          const hasSpecificTopics = allowedTrialTopicIds.length > 0;
+                          const chHasAllowedTopic = hasSpecificTopics && topics.some((t: any) => allowedTrialTopicIds.includes(Number(t.id)));
+                          const isChapterLocked = isTrialMode && (
+                            hasSpecificTopics ? !chHasAllowedTopic : chIdx >= trialChaptersLimit
+                          );
+                          return (
+                            <div class={`p-3 rounded-xl border ${isChapterLocked ? 'bg-slate-100/80 border-slate-200 opacity-75' : 'bg-white border-slate-200/90'} space-y-2`}>
+                              <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-2 min-w-0">
+                                  <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-mono text-[10px] font-bold shrink-0">
+                                    {topics.length > 0 ? `Ch ${ch.chapter_number}` : `Unit ${ch.chapter_number}`}
+                                  </span>
+                                  <span class="text-xs font-bold text-slate-800 truncate">{ch.title}</span>
+                                </div>
+                                {isChapterLocked ? (
+                                  <span class="text-[10px] font-bold text-slate-500 bg-slate-200 px-2 py-0.5 rounded-full">🔒 Full Only</span>
+                                ) : topics.length > 0 ? (
+                                  <span class="text-[10px] font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full border border-teal-200">
+                                    {topics.length} Topics
+                                  </span>
+                                ) : (
+                                  <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                                    Included
+                                  </span>
+                                )}
+                              </div>
+
+                              {!isChapterLocked && topics.length > 0 && (
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                                  {topics.map((tp: any, tpIdx: number) => {
+                                    const hasNotes = Boolean(tp.has_vl_notes) && tp.direction_group_code;
+                                    const isTpLocked = isTrialMode && (
+                                      allowedTrialTopicIds.length > 0
+                                        ? !allowedTrialTopicIds.includes(Number(tp.id))
+                                        : (chIdx >= trialChaptersLimit || tpIdx >= trialTopicsLimit)
+                                    );
+                                    if (isTpLocked) {
+                                      return (
+                                        <div class="px-2.5 py-2 rounded-lg border border-slate-200 bg-slate-50 text-[11px] flex items-center justify-between gap-2 text-slate-500">
+                                          <span class="truncate">{tp.topic_number}. {tp.title}</span>
+                                          <span class="text-[10px] font-bold shrink-0">🔒</span>
+                                        </div>
+                                      );
+                                    }
+                                    if (hasNotes) {
+                                      const isMastered = tp.lesson_status === 'mastered';
+                                      return (
+                                        <a
+                                          href={`/portal/lms/course/${courseId}/verbal/${tp.direction_group_code}`}
+                                          class={`px-2.5 py-2 rounded-lg border text-[11px] flex items-center justify-between gap-2 transition ${
+                                            isMastered
+                                              ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900 hover:border-emerald-400'
+                                              : 'bg-teal-50/50 border-teal-200 text-slate-800 hover:border-teal-400 hover:bg-white'
+                                          }`}
+                                        >
+                                          <span class="font-semibold truncate">{tp.topic_number}. {tp.title}</span>
+                                          <span class={`text-[10px] font-extrabold px-1.5 py-0.5 rounded shrink-0 ${isMastered ? 'bg-emerald-600 text-white' : 'bg-teal-700 text-white'}`}>
+                                            {isMastered ? '✓ Mastered' : 'Study →'}
+                                          </span>
+                                        </a>
+                                      );
+                                    }
+                                    return (
+                                      <div class="px-2.5 py-2 rounded-lg border border-slate-200 bg-slate-50/70 text-[11px] flex items-center justify-between gap-2 text-slate-700">
+                                        <span class="truncate">{tp.topic_number}. {tp.title}</span>
+                                        <span class="text-[10px] text-slate-400 shrink-0">Syllabus</span>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           )}
-          {currentLesson ? (
+          {verbalUnits.length > 0 && !lmsSubjects.some((s: any) => s.code === 'VR') && (
+            <div class="bg-white p-5 rounded-2xl border border-teal-200 shadow-xs space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                  <span class="text-[10px] font-black uppercase tracking-wider text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded border border-teal-200">
+                    Progressive Intelligence Training
+                  </span>
+                  <h2 class="text-base font-black text-slate-900 mt-1 font-heading">
+                    Verbal Reasoning Units ({verbalUnits.length} Groups)
+                  </h2>
+                </div>
+                <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+                  {verbalUnits.filter((u: any) => u.lesson_status === 'mastered').length} / {verbalUnits.length} Mastered
+                </span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {verbalUnits.map((u: any, uIdx: number) => {
+                  const isMastered = u.lesson_status === 'mastered';
+                  const inProgress = u.lesson_status === 'notes_viewed' || u.lesson_status === 'examples_done';
+                  const isUnitLocked = isTrialMode && uIdx >= 2;
+                  return isUnitLocked ? (
+                    <div class="p-3 rounded-xl border border-slate-200 bg-slate-100/70 opacity-75 flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                          <span class="font-mono text-[10px] font-black text-slate-500 bg-slate-200 px-1.5 py-0.5 rounded">
+                            {u.curriculum_id || u.unit_order}
+                          </span>
+                          <span class="text-xs font-bold text-slate-600 truncate">{u.title_en}</span>
+                        </div>
+                      </div>
+                      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 shrink-0">
+                        🔒 Full Only
+                      </span>
+                    </div>
+                  ) : (
+                    <a
+                      href={`/portal/lms/course/${courseId}/verbal/${u.direction_group_code}`}
+                      class={`p-3 rounded-xl border transition flex items-center justify-between gap-2 ${isMastered
+                        ? 'bg-emerald-50/60 border-emerald-200 hover:border-emerald-400'
+                        : inProgress
+                          ? 'bg-amber-50/50 border-amber-200 hover:border-amber-400'
+                          : 'bg-slate-50/60 border-slate-200 hover:border-teal-400 hover:bg-white'
+                        }`}
+                    >
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5">
+                          <span class="font-mono text-[10px] font-black text-teal-700 bg-teal-100/70 px-1.5 py-0.5 rounded">
+                            {u.curriculum_id || u.unit_order}
+                          </span>
+                          <span class="text-xs font-bold text-slate-900 truncate">{u.title_en}</span>
+                        </div>
+                        {u.title_ur && (
+                          <span dir="rtl" class="font-urdu text-sm text-slate-600 block truncate mt-0.5">
+                            {u.title_ur}
+                          </span>
+                        )}
+                      </div>
+                      <span class={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${isMastered
+                        ? 'bg-emerald-600 text-white'
+                        : inProgress
+                          ? 'bg-amber-500 text-white'
+                          : 'bg-white text-slate-600 border border-slate-200'
+                        }`}>
+                        {isMastered ? `✓ ${Math.round(u.best_score_pct || 100)}%` : inProgress ? 'In Progress' : 'Start →'}
+                      </span>
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {isLessonLockedByTrial ? (
+            <div class="bg-white p-10 rounded-2xl border border-amber-200 shadow-sm text-center space-y-4">
+              <div class="w-14 h-14 bg-amber-100 text-amber-700 rounded-2xl flex items-center justify-center text-2xl mx-auto">🔒</div>
+              <h3 class="text-xl font-black text-slate-900">Lesson Locked in Free Trial</h3>
+              <p class="text-xs text-slate-600 max-w-md mx-auto">
+                Only Lesson 1 is unlocked during the 7-day Free Trial. Upload your fee payment slip to unlock all lessons and handouts.
+              </p>
+              {registration?.registration_no && (
+                <a href={`/admissions/upload?reg=${registration.registration_no}`} class="inline-block bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-5 py-3 rounded-xl transition">
+                  Upload Fee Slip to Unlock &rarr;
+                </a>
+              )}
+            </div>
+          ) : currentLesson ? (
             <div>
               {/* Media Player Box */}
               {currentLesson.lesson_type === 'video' ? (
@@ -4303,8 +4975,8 @@ app.get('/portal/lms/course/:courseId', async (c) => {
                   <input type="hidden" name="lesson_id" value={currentLesson.id} />
                   <input type="hidden" name="current_status" value={isCompleted ? "1" : "0"} />
                   <button type="submit" class={`px-5 py-2.5 rounded-xl font-bold text-xs transition shadow-sm flex items-center gap-2 ${isCompleted
-                      ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
-                      : "bg-blue-600 hover:bg-blue-700 text-white"
+                    ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                    : "bg-blue-600 hover:bg-blue-700 text-white"
                     }`}>
                     <span>{isCompleted ? "✓ Completed" : "Mark as Completed"}</span>
                   </button>
@@ -4370,8 +5042,8 @@ app.get('/portal/lms/course/:courseId', async (c) => {
                           <a
                             href={`/portal/lms/course/${courseId}?lesson=${l.id}`}
                             class={`block p-2.5 rounded-xl text-xs font-semibold transition ${isCurrent
-                                ? "bg-blue-600 text-white shadow-sm"
-                                : "text-slate-700 hover:bg-slate-100"
+                              ? "bg-blue-600 text-white shadow-sm"
+                              : "text-slate-700 hover:bg-slate-100"
                               }`}
                           >
                             <div class="flex items-center justify-between">
@@ -4399,6 +5071,9 @@ app.get('/portal/lms/course/:courseId', async (c) => {
 app.post('/api/lms/toggle-progress', async (c) => {
   const body = await c.req.parseBody();
   const db = c.env.DB;
+  const student = await getSessionStudent(c);
+  if (!student) return c.redirect('/portal/login?error=auth');
+  const studentId = Number(student.id);
   const courseId = body.course_id;
   const lessonId = body.lesson_id;
   const currentStatus = body.current_status;
@@ -4407,9 +5082,9 @@ app.post('/api/lms/toggle-progress', async (c) => {
   try {
     await db.prepare(`
       INSERT INTO student_lesson_progress (student_id, lesson_id, is_completed, completed_at)
-      VALUES (3, ?, ?, CURRENT_TIMESTAMP)
+      VALUES (?, ?, ?, CURRENT_TIMESTAMP)
       ON CONFLICT(student_id, lesson_id) DO UPDATE SET is_completed = ?, completed_at = CURRENT_TIMESTAMP
-    `).bind(lessonId, newStatus, newStatus).run();
+    `).bind(studentId, lessonId, newStatus, newStatus).run();
   } catch (err) {
     console.warn('[LMS Progress Toggle Error]', err);
   }
@@ -4525,7 +5200,7 @@ app.get('/admissions/upload', async (c) => {
             </div>
 
             <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl text-sm transition shadow-md">
-              Upload Payment Slip to Cloudflare R2
+              Upload Payment Slip
             </button>
           </form>
         </div>
@@ -4565,15 +5240,23 @@ app.post('/api/admissions/upload-slip', async (c) => {
   const reg: any = await db.prepare('SELECT id, student_id, net_payable_pkr FROM registrations WHERE registration_no = ?').bind(regNo).first();
 
   if (reg) {
-    // 3. Create Fee Invoice if not exists
-    const invRes = await db.prepare(`
-      INSERT INTO fee_invoices (invoice_no, registration_id, student_id, title, amount_pkr, due_date, status)
-      VALUES (?, ?, ?, 'Tuition Fee Voucher', ?, CURRENT_TIMESTAMP, 'partially_paid')
-    `).bind('INV-' + regNo.replace('REG-', ''), reg.id, reg.student_id, reg.net_payable_pkr).run();
+    // 3. Update registration status to pending_verification
+    await db.prepare(`
+      UPDATE registrations SET status = 'pending_verification', enrollment_type = 'full', updated_at = CURRENT_TIMESTAMP WHERE id = ?
+    `).bind(reg.id).run();
 
-    const invId = invRes.meta?.last_row_id || 1;
+    // 4. Reuse existing Fee Invoice or create one
+    let inv: any = await db.prepare(`SELECT id FROM fee_invoices WHERE registration_id = ? LIMIT 1`).bind(reg.id).first();
+    let invId = inv?.id;
+    if (!invId) {
+      const invRes = await db.prepare(`
+        INSERT INTO fee_invoices (invoice_no, registration_id, student_id, title, amount_pkr, due_date, status)
+        VALUES (?, ?, ?, 'Tuition Fee Voucher', ?, CURRENT_TIMESTAMP, 'partially_paid')
+      `).bind('INV-' + regNo.replace('REG-', ''), reg.id, reg.student_id, reg.net_payable_pkr).run();
+      invId = invRes.meta?.last_row_id || 1;
+    }
 
-    // 4. Record Payment Transaction with R2 URL
+    // 5. Record Payment Transaction with R2 URL
     await db.prepare(`
       INSERT INTO payment_transactions (invoice_id, amount_pkr, payment_method, transaction_ref, slip_attachment_url, status)
       VALUES (?, ?, ?, ?, ?, 'pending_verification')
@@ -4587,11 +5270,11 @@ app.post('/api/admissions/upload-slip', async (c) => {
           ✓
         </div>
         <h1 class="text-2xl font-black text-slate-900 font-heading">Payment Slip Received!</h1>
-        <p class="text-xs text-slate-500 mt-2">Your deposit slip has been stored in Cloudflare R2 and submitted to administration for verification.</p>
+        <p class="text-xs text-slate-500 mt-2">Your deposit slip has been received and submitted to administration for verification.</p>
         <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 mt-6 text-xs font-mono text-left space-y-1">
           <div><span class="text-slate-400">Application:</span> <strong class="text-slate-800">{regNo}</strong></div>
           <div><span class="text-slate-400">Method:</span> <strong class="text-slate-800">{paymentMethod}</strong></div>
-          <div><span class="text-slate-400">R2 Slip File:</span> <strong class="text-blue-600">{slipUrl}</strong></div>
+          {/* <div><span class="text-slate-400">R2 Slip File:</span> <strong class="text-blue-600">{slipUrl}</strong></div> */}
           <div><span class="text-slate-400">Status:</span> <strong class="text-amber-600">Pending Admin Verification</strong></div>
         </div>
         <div class="mt-8 flex gap-3 justify-center">

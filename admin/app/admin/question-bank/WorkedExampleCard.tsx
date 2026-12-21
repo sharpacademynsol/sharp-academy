@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Sparkles } from "lucide-react";
+import { DiagramSvgPreview } from "./DiagramCanvasModal";
 
 interface WorkedExampleCardProps {
   example: any;
@@ -73,18 +74,18 @@ export default function WorkedExampleCard({
       {(promptEn || promptUr) && (
         promptUr ? (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-            <div className="text-sm sm:text-base font-semibold text-slate-900 leading-relaxed">
+            <div className="text-sm sm:text-base font-semibold text-slate-900 leading-relaxed whitespace-pre-wrap">
               {promptEn}
             </div>
             <div
               dir={/[\u0600-\u06FF]/.test(promptUr) ? "rtl" : "ltr"}
-              className="font-urdu text-lg sm:text-xl text-slate-900 bg-slate-50/70 px-3.5 py-2 rounded-xl border border-slate-200/70"
+              className="font-urdu text-lg sm:text-xl text-slate-900 bg-slate-50/70 px-3.5 py-2 rounded-xl border border-slate-200/70 whitespace-pre-wrap"
             >
               {promptUr}
             </div>
           </div>
         ) : (
-          <div className="text-sm sm:text-base font-semibold text-slate-900 leading-relaxed">
+          <div className="text-sm sm:text-base font-semibold text-slate-900 leading-relaxed whitespace-pre-wrap">
             {promptEn}
           </div>
         )
@@ -95,7 +96,11 @@ export default function WorkedExampleCard({
         <div className="flex flex-wrap items-center gap-2 py-1">
           {problemSequence.length > 0
             ? problemSequence.map((item: any, idx: number) =>
-                item.kind === "image" ? (
+                item.kind === "diagram" ? (
+                  <div key={item.id || idx} className="w-full max-w-lg my-1">
+                    <DiagramSvgPreview width={item.width} height={item.height} nodes={item.nodes} />
+                  </div>
+                ) : item.kind === "image" ? (
                   <div
                     key={item.id || idx}
                     className="w-16 h-16 bg-white rounded-xl border border-slate-200 flex items-center justify-center p-1.5 shadow-2xs shrink-0"
@@ -106,10 +111,12 @@ export default function WorkedExampleCard({
                 ) : (
                   <span
                     key={item.id || idx}
-                    className={`px-2 py-1 rounded-xl font-black shrink-0 ${
+                    className={`rounded-xl shrink-0 ${
                       item.text === "?"
-                        ? "w-16 h-16 bg-amber-50 border-2 border-dashed border-amber-400 text-amber-600 text-xl flex items-center justify-center"
-                        : "text-xl text-slate-700"
+                        ? "w-16 h-16 bg-amber-50 border-2 border-dashed border-amber-400 text-amber-600 text-xl font-black flex items-center justify-center"
+                        : item.text.length <= 3 && !item.text.includes("\n")
+                        ? "px-2 py-1 text-xl font-black text-slate-700"
+                        : "w-full font-mono text-xs sm:text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 px-4 py-3 whitespace-pre overflow-x-auto text-left"
                     }`}
                   >
                     {item.text}

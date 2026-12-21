@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
+import { DiagramSvgPreview } from "./DiagramCanvasModal";
 import {
   Database,
   Plus,
@@ -480,6 +481,33 @@ export default function QuestionBankManager({
   const [lightboxFigure, setLightboxFigure] = useState<{ url: string; title: string; subtitle?: string } | null>(null);
   const [expandedCardDirections, setExpandedCardDirections] = useState<Record<number, boolean>>({});
   const [showTopGroupExample, setShowTopGroupExample] = useState<boolean>(true);
+  const [selectedQuestionIds, setSelectedQuestionIds] = useState<number[]>([]);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+
+  const handleBulkDeleteSelected = async () => {
+    if (selectedQuestionIds.length === 0) return;
+    if (!confirm(`Delete ${selectedQuestionIds.length} selected question(s) from the Question Bank? This cannot be undone.`)) {
+      return;
+    }
+    setIsBulkDeleting(true);
+    try {
+      const res = await fetch("/api/admin/question-bank/bulk", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: selectedQuestionIds }),
+      });
+      const data = (await res.json()) as any;
+      if (!res.ok) throw new Error(data?.error || "Failed to delete selected questions");
+      const deletedSet = new Set(selectedQuestionIds);
+      setQuestions((prev) => prev.filter((item) => !deletedSet.has(item.id)));
+      setSelectedQuestionIds([]);
+      showNotice(`Deleted ${data.deletedCount ?? deletedSet.size} question(s) from bank.`);
+    } catch (err: any) {
+      showNotice(err.message || "Bulk delete failed", "error");
+    } finally {
+      setIsBulkDeleting(false);
+    }
+  };
 
   // Reset pagination on filter change
   useEffect(() => {
@@ -1970,7 +1998,7 @@ export default function QuestionBankManager({
 
       // Adopt custom sequence pattern from question's own problem_sequence OR its assigned Direction Group's Worked Example
       let effectiveProblemSequence: ProblemSequenceItem[] | null = null;
-      if (Array.isArray(optData.problem_sequence) && optData.problem_sequence.some((i: any) => i.kind === "symbol")) {
+      if (Array.isArray(optData.problem_sequence) && optData.problem_sequence.some((i: any) => i.kind === "symbol" || i.kind === "diagram")) {
         effectiveProblemSequence = optData.problem_sequence;
       } else if (optData.group_code && problemImages.length > 0) {
         const grp = directionGroups.find((g) => g.code === optData.group_code);
@@ -1998,7 +2026,11 @@ export default function QuestionBankManager({
                     </span>
                     <div className="flex flex-wrap items-center gap-2 py-1">
                       {effectiveProblemSequence.map((item: any, sIdx: number) =>
-                        item.kind === "image" ? (
+                        item.kind === "diagram" ? (
+                          <div key={item.id || sIdx} className="w-full max-w-md my-1">
+                            <DiagramSvgPreview width={item.width} height={item.height} nodes={item.nodes} />
+                          </div>
+                        ) : item.kind === "image" ? (
                           <div
                             key={item.id || sIdx}
                             onClick={() => setLightboxFigure({ url: item.image_url, title: item.label || `Problem Figure ${sIdx + 1}`, subtitle: `#QB-${q.id}` })}
@@ -3274,6 +3306,85 @@ export default function QuestionBankManager({
               );
             })()}
 
+            {/* Bulk Selection & Multi-Delete Bar */}
+            {(() => {
+              const pageIds = paginatedQuestions.map((item) => item.id);
+              const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedQuestionIds.includes(id));
+              const filteredIds = filteredQuestions.map((item) => item.id);
+              const allFilteredSelected = filteredIds.length > 0 && filteredIds.every((id) => selectedQuestionIds.includes(id));
+              return (
+                <div className="px-4 py-2.5 rounded-2xl bg-white border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={allPageSelected}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedQuestionIds((prev) => Array.from(new Set([...prev, ...pageIds])));
+                          } else {
+                            const pageSet = new Set(pageIds);
+                            setSelectedQuestionIds((prev) => prev.filter((id) => !pageSet.has(id)));
+                          }
+                        }}
+                        className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
+                      />
+                      <span>Select All on Page ({pageIds.length})</span>
+                    </label>
+
+                    {filteredQuestions.length > paginatedQuestions.length && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (allFilteredSelected) {
+                            setSelectedQuestionIds([]);
+                          } else {
+                            setSelectedQuestionIds(filteredIds);
+                          }
+                        }}
+                        className="text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-lg border border-indigo-200 transition cursor-pointer"
+                      >
+                        {allFilteredSelected
+                          ? `Deselect All (${filteredIds.length})`
+                          : `Select All Filtered (${filteredIds.length})`}
+                      </button>
+                    )}
+
+                    {selectedQuestionIds.length > 0 && (
+                      <span className="text-xs font-extrabold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200">
+                        {selectedQuestionIds.length} Selected
+                      </span>
+                    )}
+                  </div>
+
+                  {selectedQuestionIds.length > 0 && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedQuestionIds([])}
+                        className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-bold transition cursor-pointer"
+                      >
+                        Clear Selection
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBulkDeleting}
+                        onClick={handleBulkDeleteSelected}
+                        className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>
+                          {isBulkDeleting
+                            ? "Deleting..."
+                            : `Delete Selected (${selectedQuestionIds.length})`}
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
             <div className="grid grid-cols-1 gap-4">
               {paginatedQuestions.map((q) => {
                 const typeCfg = TYPE_CONFIG[q.question_type] || {
@@ -3293,11 +3404,28 @@ export default function QuestionBankManager({
                 return (
                   <div
                     key={q.id}
-                    className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs hover:border-slate-300 transition space-y-3"
+                    className={`bg-white p-5 rounded-2xl border shadow-xs transition space-y-3 ${
+                      selectedQuestionIds.includes(q.id)
+                        ? "border-blue-400 ring-2 ring-blue-500/15"
+                        : "border-slate-200/80 hover:border-slate-300"
+                    }`}
                   >
                     {/* Top Bar: Metadata Badges */}
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                       <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={selectedQuestionIds.includes(q.id)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedQuestionIds((prev) => [...prev, q.id]);
+                            } else {
+                              setSelectedQuestionIds((prev) => prev.filter((id) => id !== q.id));
+                            }
+                          }}
+                          title={`Select #QB-${q.id}`}
+                          className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
+                        />
                         <span className="font-mono text-xs font-black text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
                           #QB-{q.id}
                         </span>

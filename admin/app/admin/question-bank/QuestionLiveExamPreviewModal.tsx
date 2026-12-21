@@ -23,6 +23,7 @@ import {
 import { formatMarkdownPreview } from "@/lib/renderMath";
 import { QuestionDirectionGroup } from "@/lib/dynamicSubtypes";
 import { ProblemSequenceItem, applyGroupSequencePattern } from "./ProblemSequenceEditor";
+import { DiagramSvgPreview } from "./DiagramCanvasModal";
 import FigureLightboxModal from "./FigureLightboxModal";
 import AutoTrimImg from "./AutoTrimImg";
 
@@ -316,7 +317,7 @@ export function QuestionLiveExamPreviewModal({
                 let effectiveSeq: ProblemSequenceItem[] | null = null;
                 if (
                   Array.isArray(optData?.problem_sequence) &&
-                  optData.problem_sequence.some((i: any) => i.kind === "symbol")
+                  optData.problem_sequence.some((i: any) => i.kind === "symbol" || i.kind === "diagram")
                 ) {
                   effectiveSeq = optData.problem_sequence;
                 } else if (optData?.group_code && problemImages.length > 0) {
@@ -331,7 +332,11 @@ export function QuestionLiveExamPreviewModal({
                 return effectiveSeq ? (
                   <div className="flex flex-wrap items-center justify-center gap-3 py-2">
                     {effectiveSeq.map((item: any, sIdx: number) =>
-                      item.kind === "image" ? (
+                      item.kind === "diagram" ? (
+                        <div key={item.id || sIdx} className="w-full max-w-xl my-1">
+                          <DiagramSvgPreview width={item.width} height={item.height} nodes={item.nodes} />
+                        </div>
+                      ) : item.kind === "image" ? (
                         <div
                           key={item.id || sIdx}
                           onClick={() => setLightboxFigure({ url: item.image_url, title: item.label || `Problem Figure ${sIdx + 1}`, subtitle: `#QB-${question?.id || ""}` })}
