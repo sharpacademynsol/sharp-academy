@@ -109,7 +109,7 @@ import {
 import BulkImportModal from "./BulkImportModal";
 import FormulaSliderDrawer from "./FormulaSliderDrawer";
 import NonVerbalSlicerModal from "./NonVerbalSlicerModal";
-import ProblemSequenceEditor, { ProblemSequenceItem, imagesToSequence, applyGroupSequencePattern } from "./ProblemSequenceEditor";
+import ProblemSequenceEditor, { ProblemSequenceItem, imagesToSequence, applyGroupSequencePattern, applyDiagramTemplateWithValues } from "./ProblemSequenceEditor";
 import SubtypeManagerModal from "./SubtypeManagerModal";
 import QuestionTypesManager, { QuestionTypeNode } from "../question-types/QuestionTypesManager";
 import { QuestionLiveExamPreviewModal } from "./QuestionLiveExamPreviewModal";
@@ -2339,6 +2339,22 @@ export default function QuestionBankManager({
     if (q.question_type === "verbal_reasoning") {
       const subType = optData.sub_type || "analogy_tests";
       const options = optData.options || [];
+
+      let verbalDiagram: Extract<ProblemSequenceItem, { kind: "diagram" }> | null = null;
+      if (Array.isArray(optData.problem_sequence)) {
+        const ownDiag = optData.problem_sequence.find((i: any) => i.kind === "diagram");
+        if (ownDiag) verbalDiagram = ownDiag;
+      }
+      if (!verbalDiagram && optData.group_code) {
+        const grp = directionGroups.find((g) => g.code === optData.group_code);
+        if (grp?.example_json) {
+          try {
+            const grpEx = JSON.parse(grp.example_json);
+            verbalDiagram = applyDiagramTemplateWithValues(grpEx?.problem_sequence, q.question_text);
+          } catch {}
+        }
+      }
+
       const hasVisualStimulus =
         subType === "analogy" ||
         subType === "series" ||
@@ -2349,6 +2365,11 @@ export default function QuestionBankManager({
 
       return (
         <div className="mt-3 space-y-3 bg-teal-50/40 p-3.5 rounded-2xl border border-teal-200/80">
+          {verbalDiagram && (
+            <div className="max-w-lg">
+              <DiagramSvgPreview width={verbalDiagram.width} height={verbalDiagram.height} nodes={verbalDiagram.nodes} />
+            </div>
+          )}
           {hasVisualStimulus && (
             <div className="flex items-center justify-between pb-1 border-b border-teal-100">
               <span className="text-[10px] font-black uppercase text-teal-900 tracking-wider flex items-center gap-1.5">

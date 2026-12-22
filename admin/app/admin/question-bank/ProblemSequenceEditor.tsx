@@ -80,6 +80,131 @@ export function applyGroupSequencePattern(
   return mapped;
 }
 
+/**
+ * Extracts word/number tokens from question text (e.g. "? + [BELL, FRAME, STOP, KNOB]"
+ * -> ["BELL", "FRAME", "STOP", "KNOB"]) to populate a Group's Visual Diagram template.
+ */
+export function extractQuestionTokensForDiagram(questionText?: string | null): string[] {
+  const raw = String(questionText || "").trim();
+  if (!raw) return [];
+  const bracketMatch = raw.match(/\[([^\]]+)\]/);
+  if (bracketMatch && bracketMatch[1]) {
+    return bracketMatch[1]
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  if (raw.includes("::") || raw.includes(":")) {
+    return raw
+      .split(/::|:/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  if (raw.includes(",")) {
+    return raw
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return raw
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Clones a Group's diagram item and replaces its `role === "value"` nodes
+ * with the tokens extracted from `questionText`.
+ */
+export function applyDiagramTemplateWithValues(
+  templateSequence: ProblemSequenceItem[] | undefined | null,
+  questionText?: string | null
+): Extract<ProblemSequenceItem, { kind: "diagram" }> | null {
+  if (!Array.isArray(templateSequence)) return null;
+  const diag = templateSequence.find(
+    (i): i is Extract<ProblemSequenceItem, { kind: "diagram" }> => i.kind === "diagram"
+  );
+  if (!diag) return null;
+
+  const tokens = extractQuestionTokensForDiagram(questionText);
+  if (tokens.length === 0) return diag;
+
+  const valueNodes = diag.nodes.filter((n) => n.role === "value");
+  if (valueNodes.length === 0) return diag;
+
+  // Exact match: keep exact positions
+  if (tokens.length === valueNodes.length) {
+    let tIdx = 0;
+    return {
+      ...diag,
+      nodes: diag.nodes.map((n) =>
+        n.role === "value" ? { ...n, text: tokens[tIdx++] } : { ...n }
+      ),
+    };
+  }
+
+  // Dynamic count (e.g. 3, 5, 6+ elements): re-distribute value nodes & their branch connectors
+  const lineNodes = diag.nodes.filter((n) => n.type === "line" || n.type === "arrow");
+  const baseNodes = diag.nodes.filter(
+    (n) => n.role !== "value" && n.type !== "line" && n.type !== "arrow"
+  );
+
+  // If fewer tokens than template, trim excess value nodes & their closest lines
+  if (tokens.length < valueNodes.length) {
+    const keptValues = valueNodes.slice(0, tokens.length).map((n, i) => ({ ...n, text: tokens[i] }));
+    const keptLines = lineNodes.slice(0, tokens.length).map((l) => ({ ...l }));
+    return {
+      ...diag,
+      nodes: [...baseNodes.map((n) => ({ ...n })), ...keptLines, ...keptValues],
+    };
+  }
+
+  // More tokens than template (e.g. 5 or 6 elements): space evenly vertically
+  const sampleVal = valueNodes[0];
+  const sampleLine = lineNodes[0];
+  const stepY = 58;
+  const padY = 24;
+  const neededH = Math.max(diag.height || 280, padY * 2 + (tokens.length - 1) * stepY + 34);
+  const startY = Math.round((neededH - (tokens.length - 1) * stepY - (sampleVal.fontSize || 24)) / 2);
+
+  // Center base shapes vertically if height grew
+  const dyBase = (neededH - (diag.height || 280)) / 2;
+  const shiftedBase = baseNodes.map((n) => ({ ...n, y: Math.round(n.y + dyBase) }));
+
+  const newLines: typeof lineNodes = [];
+  const newValues: typeof valueNodes = [];
+  const anchorX = sampleLine ? sampleLine.x : 210;
+  const anchorY = sampleLine ? Math.round(sampleLine.y + dyBase) : Math.round(neededH / 2);
+  const lineEndX = sampleLine ? (sampleLine.x2 ?? 420) : 420;
+
+  tokens.forEach((tok, idx) => {
+    const yPos = startY + idx * stepY;
+    const lineY = yPos + Math.round((sampleVal.fontSize || 24) * 0.55);
+    if (sampleLine) {
+      newLines.push({
+        ...sampleLine,
+        id: `${sampleLine.id}_dyn_${idx}`,
+        x: anchorX,
+        y: anchorY,
+        x2: lineEndX,
+        y2: lineY,
+      });
+    }
+    newValues.push({
+      ...sampleVal,
+      id: `${sampleVal.id}_dyn_${idx}`,
+      y: yPos,
+      text: tok,
+    });
+  });
+
+  return {
+    ...diag,
+    height: neededH,
+    nodes: [...shiftedBase, ...newLines, ...newValues],
+  };
+}
+
 export default function ProblemSequenceEditor({
   items,
   onChange,

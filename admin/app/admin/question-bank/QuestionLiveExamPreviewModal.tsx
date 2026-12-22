@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { formatMarkdownPreview } from "@/lib/renderMath";
 import { QuestionDirectionGroup } from "@/lib/dynamicSubtypes";
-import { ProblemSequenceItem, applyGroupSequencePattern } from "./ProblemSequenceEditor";
+import { ProblemSequenceItem, applyGroupSequencePattern, applyDiagramTemplateWithValues } from "./ProblemSequenceEditor";
 import { DiagramSvgPreview } from "./DiagramCanvasModal";
 import FigureLightboxModal from "./FigureLightboxModal";
 import AutoTrimImg from "./AutoTrimImg";
@@ -305,6 +305,32 @@ export function QuestionLiveExamPreviewModal({
               />
             )}
           </div>
+
+          {/* ======================================================= */}
+          {/* VERBAL REASONING: GROUP DIAGRAM TEMPLATE (IF CONFIGURED) */}
+          {/* ======================================================= */}
+          {qType === "verbal_reasoning" && (() => {
+            let verbalDiag: any = null;
+            if (Array.isArray(optData?.problem_sequence)) {
+              verbalDiag = optData.problem_sequence.find((i: any) => i.kind === "diagram") || null;
+            }
+            if (!verbalDiag && optData?.group_code) {
+              const grp = directionGroups.find((g) => g.code === optData.group_code);
+              if (grp?.example_json) {
+                try {
+                  const grpEx = JSON.parse(grp.example_json);
+                  verbalDiag = applyDiagramTemplateWithValues(grpEx?.problem_sequence, question?.question_text);
+                } catch {}
+              }
+            }
+            return verbalDiag ? (
+              <div className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200 shadow-xs flex justify-center">
+                <div className="w-full max-w-xl">
+                  <DiagramSvgPreview width={verbalDiag.width} height={verbalDiag.height} nodes={verbalDiag.nodes} />
+                </div>
+              </div>
+            ) : null;
+          })()}
 
           {/* ======================================================= */}
           {/* NON-VERBAL REASONING: PROBLEM FIGURES & STIMULUS STRIP  */}

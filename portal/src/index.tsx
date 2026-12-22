@@ -106,6 +106,80 @@ function escapeSvgText(s: any): string {
     .replace(/"/g, '&quot;');
 }
 
+function extractTokensForDiagram(questionText?: string | null): string[] {
+  const raw = String(questionText || '').trim();
+  if (!raw) return [];
+  const bracketMatch = raw.match(/\[([^\]]+)\]/);
+  if (bracketMatch && bracketMatch[1]) {
+    return bracketMatch[1].split(',').map((s) => s.trim()).filter(Boolean);
+  }
+  if (raw.includes('::') || raw.includes(':')) {
+    return raw.split(/::|:/).map((s) => s.trim()).filter(Boolean);
+  }
+  if (raw.includes(',')) {
+    return raw.split(',').map((s) => s.trim()).filter(Boolean);
+  }
+  return raw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+}
+
+function applyDiagramTemplate(templateSequence: any, questionText?: string | null) {
+  if (!Array.isArray(templateSequence)) return null;
+  const diag = templateSequence.find((i: any) => i && i.kind === 'diagram');
+  if (!diag) return null;
+  const tokens = extractTokensForDiagram(questionText);
+  if (tokens.length === 0) return diag;
+
+  const nodes: any[] = Array.isArray(diag.nodes) ? diag.nodes : [];
+  const valueNodes = nodes.filter((n: any) => n.role === 'value');
+  if (valueNodes.length === 0) return diag;
+
+  if (tokens.length === valueNodes.length) {
+    let tIdx = 0;
+    return {
+      ...diag,
+      nodes: nodes.map((n: any) =>
+        n.role === 'value' ? { ...n, text: tokens[tIdx++] } : n
+      ),
+    };
+  }
+
+  const lineNodes = nodes.filter((n: any) => n.type === 'line' || n.type === 'arrow');
+  const baseNodes = nodes.filter((n: any) => n.role !== 'value' && n.type !== 'line' && n.type !== 'arrow');
+
+  if (tokens.length < valueNodes.length) {
+    const keptValues = valueNodes.slice(0, tokens.length).map((n: any, i: number) => ({ ...n, text: tokens[i] }));
+    const keptLines = lineNodes.slice(0, tokens.length);
+    return { ...diag, nodes: [...baseNodes, ...keptLines, ...keptValues] };
+  }
+
+  const sampleVal = valueNodes[0];
+  const sampleLine = lineNodes[0];
+  const stepY = 58;
+  const padY = 24;
+  const origH = Number(diag.height || 280);
+  const neededH = Math.max(origH, padY * 2 + (tokens.length - 1) * stepY + 34);
+  const startY = Math.round((neededH - (tokens.length - 1) * stepY - Number(sampleVal.fontSize || 24)) / 2);
+  const dyBase = (neededH - origH) / 2;
+  const shiftedBase = baseNodes.map((n: any) => ({ ...n, y: Math.round(Number(n.y) + dyBase) }));
+
+  const newLines: any[] = [];
+  const newValues: any[] = [];
+  const anchorX = sampleLine ? Number(sampleLine.x) : 210;
+  const anchorY = sampleLine ? Math.round(Number(sampleLine.y) + dyBase) : Math.round(neededH / 2);
+  const lineEndX = sampleLine ? Number(sampleLine.x2 ?? 420) : 420;
+
+  tokens.forEach((tok, idx) => {
+    const yPos = startY + idx * stepY;
+    const lineY = yPos + Math.round(Number(sampleVal.fontSize || 24) * 0.55);
+    if (sampleLine) {
+      newLines.push({ ...sampleLine, id: `${sampleLine.id}_dyn_${idx}`, x: anchorX, y: anchorY, x2: lineEndX, y2: lineY });
+    }
+    newValues.push({ ...sampleVal, id: `${sampleVal.id}_dyn_${idx}`, y: yPos, text: tok });
+  });
+
+  return { ...diag, height: neededH, nodes: [...shiftedBase, ...newLines, ...newValues] };
+}
+
 function renderDiagramSvg(item: any) {
   const w = Number(item?.width || 640);
   const h = Number(item?.height || 280);
@@ -3119,8 +3193,27 @@ app.get('/exam/:examId', async (c) => {
                       {/* ==================================================== */}
                       {/* 10. VERBAL REASONING (5 OPTIONS A-E SUPPORT)         */}
                       {/* ==================================================== */}
-                      {qType === "verbal_reasoning" && (
+                      {qType === "verbal_reasoning" && (() => {
+                        let verbalDiag: any = null;
+                        if (Array.isArray(optData.problem_sequence)) {
+                          verbalDiag = optData.problem_sequence.find((i: any) => i?.kind === "diagram") || null;
+                        }
+                        if (!verbalDiag && optData.group_code) {
+                          const grp = directionGroupMap.get(String(optData.group_code));
+                          if (grp?.example_json) {
+                            try {
+                              const grpEx = JSON.parse(grp.example_json);
+                              verbalDiag = applyDiagramTemplate(grpEx?.problem_sequence, q.question_text);
+                            } catch {}
+                          }
+                        }
+                        return (
                         <div class="pt-2 space-y-4">
+                          {verbalDiag && (
+                            <div class="p-4 rounded-2xl bg-white border border-slate-200 flex justify-center">
+                              {renderDiagramSvg(verbalDiag)}
+                            </div>
+                          )}
 
                           {/* SUBTYPE 1: ANALOGY */}
                           {optData.sub_type === "analogy" && (
@@ -3291,7 +3384,8 @@ app.get('/exam/:examId', async (c) => {
                             </div>
                           </div>
                         </div>
-                      )}
+                        );
+                      })()}
 
                       {/* Card Footer: Navigation Jump Buttons */}
                       <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
