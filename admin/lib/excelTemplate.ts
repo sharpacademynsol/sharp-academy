@@ -874,6 +874,7 @@ export function parseQuestionBankExcel(
       else if (subType === "series") subType = "sequence_test";
       else if (subType === "odd_one_out" || subType === "classification") subType = "classification_odd_man_out";
       else if (subType === "coding") subType = "coding_decoding";
+      else if (subType === "confusing_instructions_test") subType = "confusing_instructions";
 
       const pair1Left = getVal("Pair 1 Word A (or Source Word / Premise)", "Pair 1 Word A", "Word A", "Source Word", "Premise 1");
       const pair1Right = getVal("Pair 1 Word B (or Coded Word)", "Pair 1 Word B", "Word B", "Coded Word", "Premise 2");

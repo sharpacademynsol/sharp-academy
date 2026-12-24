@@ -42,7 +42,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   return (
     <div className="flex min-h-screen bg-slate-100 print:block print:bg-white print:min-h-0 print:p-0 print:m-0">
       {/* Sidebar (Hidden on Print) */}
-      <aside className="w-56 bg-slate-900 text-white flex flex-col shrink-0 border-r border-slate-800 print:hidden">
+      <aside className="w-56 bg-slate-900 text-white flex flex-col shrink-0 border-r border-slate-800 sticky top-0 h-screen print:hidden">
         <div className="p-6 border-b border-slate-800 flex items-center gap-3">
           <div className="w-10 h-10 bg-white rounded-xl p-1 flex items-center justify-center shadow-md border border-white/20 shrink-0">
             <img src="/images/logo.png" alt="Sharp Academy Crest" className="w-full h-full object-contain" />

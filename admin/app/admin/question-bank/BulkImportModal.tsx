@@ -63,6 +63,7 @@ function normalizeSubTypeCode(raw?: string): string {
   if (s === "coding") return "coding_decoding";
   if (s === "odd_one_out") return "classification_odd_man_out";
   if (s === "series") return "sequence_test";
+  if (s === "confusing_instructions_test") return "confusing_instructions";
   return s || "analogy_tests";
 }
 
@@ -236,8 +237,8 @@ export default function BulkImportModal({
       if (rowIsIntel && (defaultSubType || defaultGroupCode)) {
         try {
           const parsedOpt = JSON.parse(r.options_json || "{}");
-          if (defaultSubType) parsedOpt.sub_type = defaultSubType;
-          if (defaultGroupCode) parsedOpt.group_code = defaultGroupCode;
+          if (defaultSubType && !parsedOpt.sub_type) parsedOpt.sub_type = defaultSubType;
+          if (defaultGroupCode && !parsedOpt.group_code) parsedOpt.group_code = defaultGroupCode;
           updatedOptionsJson = JSON.stringify(parsedOpt);
         } catch {}
       } else if (r.question_type === "verbal_reasoning") {

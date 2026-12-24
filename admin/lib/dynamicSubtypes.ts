@@ -164,16 +164,6 @@ export const BUILTIN_VERBAL_SUBTYPES: QuestionSubtype[] = [
   },
   {
     parent_type: "verbal_reasoning",
-    code: "prefixes_suffixes",
-    label: "Prefixes & Suffixes",
-    label_ur: "سابقے اور لاحقے",
-    description: "Prefixes or suffixes that attach to multiple given root words to create valid new terminology.",
-    icon: "Tag",
-    defaultPromptEn: "Which single prefix can be added to the front of all following words: 'VIEW', 'FORM', 'VIEW', 'ACT'?",
-    defaultPromptUr: "کون سا سابقہ مندرجہ ذیل تمام الفاظ کے شروع میں جوڑ کر بامعنی الفاظ تشکیل دیتا ہے؟"
-  },
-  {
-    parent_type: "verbal_reasoning",
     code: "jumbled_spellings",
     label: "Order in Chaos – Jumbled Spellings",
     label_ur: "بے ترتیب حروف سے بامعنی لفظ",
@@ -314,16 +304,6 @@ export const BUILTIN_VERBAL_SUBTYPES: QuestionSubtype[] = [
   },
   {
     parent_type: "verbal_reasoning",
-    code: "miscellaneous",
-    label: "Miscellaneous Problems",
-    label_ur: "متفرق ذہانت کے سوالات",
-    description: "Hybrid logic puzzles, clock angles, and multi-step deductions.",
-    icon: "Sparkles",
-    defaultPromptEn: "A clock shows 3:15. What is the angle between the hour hand and the minute hand?",
-    defaultPromptUr: "گھڑی کے زاویوں اور دیگر متفرق پہلوؤں پر مشتمل سوال کا درست جواب دیں:"
-  },
-  {
-    parent_type: "verbal_reasoning",
     code: "vocabulary_synonyms_antonyms",
     label: "Vocabulary, Synonyms & Antonyms",
     label_ur: "ذخیرہ الفاظ، مترادف اور متضاد",
@@ -341,16 +321,6 @@ export const BUILTIN_VERBAL_SUBTYPES: QuestionSubtype[] = [
     icon: "Calendar",
     defaultPromptEn: "If 9th of the month falls 3 days before Saturday, what day will dawn on 21st day of the month?",
     defaultPromptUr: "اگر مہینے کی 9 تاریخ ہفتے سے 3 دن پہلے آتی ہے تو اسی مہینے کی 21 تاریخ کو کون سا دن ہوگا؟"
-  },
-  {
-    parent_type: "verbal_reasoning",
-    code: "jumbled_sentences",
-    label: "Jumbled Sentences / Word Rearrangement",
-    label_ur: "بے ترتیب الفاظ سے بامعنی جملہ",
-    description: "Rearrange jumbled words into a sensible sentence (with or without omitting an extra word).",
-    icon: "Shuffle",
-    defaultPromptEn: "Rearrange the jumbled words to form a meaningful sentence and answer the question:",
-    defaultPromptUr: "بے ترتیب الفاظ کو درست ترتیب دے کر بامعنی جملہ بنائیں اور مطلوبہ سوال کا جواب دیں:"
   },
   {
     parent_type: "verbal_reasoning",
@@ -850,38 +820,6 @@ export const BUILTIN_DIRECTION_GROUPS: QuestionDirectionGroup[] = [
       options: ["Sunday", "Tuesday", "Monday"],
       answer: "(iii) Monday",
       explanation: "9th is Wednesday → 23rd is Wednesday → 21st is Monday."
-    }),
-    requires_stem: 1
-  },
-  {
-    parent_type: "verbal_reasoning",
-    subtype_code: "jumbled_sentences",
-    code: "sentence_rearrange_letter",
-    title: "Rearrange Words & Pick Target Letter",
-    title_ur: "الفاظ ترتیب دیں اور مطلوبہ حرف چنیں",
-    directions_en: "Rearrange the jumbled words to form the best meaningful sentence and answer the question about a specific word or letter.",
-    directions_ur: "بے ترتیب الفاظ کو درست ترتیب دے کر بامعنی جملہ بنائیں اور مطلوبہ لفظ یا حرف کا انتخاب کریں۔",
-    example_json: JSON.stringify({
-      prompt: "Better cure is than prevention. (With what letter would the second word begin?)",
-      options: ["Y", "N", "E", "I"],
-      answer: "(iv) I",
-      explanation: "Prevention is better than cure. Second word is 'is', starting with 'I'."
-    }),
-    requires_stem: 1
-  },
-  {
-    parent_type: "verbal_reasoning",
-    subtype_code: "jumbled_sentences",
-    code: "sentence_rearrange_omit_extra",
-    title: "Rearrange Words by Omitting Extra Word",
-    title_ur: "اضافی لفظ نکال کر جملہ ترتیب دیں",
-    directions_en: "Rearrange the jumbled words to form a sensible sentence by omitting one extra word, and identify the required letter of the omitted word.",
-    directions_ur: "ایک اضافی لفظ کو نکال کر باقی الفاظ سے بامعنی جملہ بنائیں اور نکالے گئے لفظ کا مطلوبہ حرف بتائیں۔",
-    example_json: JSON.stringify({
-      prompt: "The Kashmir of charming is very best scenery. (Last letter of the omitted word?)",
-      options: ["y", "g", "t", "r"],
-      answer: "(iii) t",
-      explanation: "Sentence: 'The scenery of Kashmir is very charming.' Omitted word: 'best' (last letter 't')."
     }),
     requires_stem: 1
   },
