@@ -14,7 +14,14 @@ import {
   Edit3,
   Check,
   X,
-  FolderTree
+  FolderTree,
+  ArrowLeft,
+  ArrowRight,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Languages,
+  Sparkles,
+  FileText
 } from "lucide-react";
 
 export interface TopicRecord {
@@ -61,8 +68,55 @@ export default function SubjectsManager({
   learningMap?: Record<string, any>;
 }) {
   const [subjects, setSubjects] = useState<SubjectRecord[]>(initialSubjects);
-  const [activeLearningUnit, setActiveLearningUnit] = useState<{ title: string; direction_group_code?: string | null; learning: any } | null>(null);
+  const [learningMapState, setLearningMapState] = useState<Record<string, any>>(learningMap);
+  const [activeLearningUnit, setActiveLearningUnit] = useState<{ title: string; direction_group_code?: string | null; learning: any; subjectId?: number } | null>(null);
   const [showCheckpointAnswer, setShowCheckpointAnswer] = useState(false);
+  const [readerLangMode, setReaderLangMode] = useState<"bilingual" | "en" | "ur">("bilingual");
+  const [showReaderSidebar, setShowReaderSidebar] = useState(true);
+  const [isEditingGroupMeta, setIsEditingGroupMeta] = useState(false);
+  const [groupEditForm, setGroupEditForm] = useState<{
+    directions_en: string;
+    directions_ur: string;
+    prompt_en: string;
+    prompt_ur: string;
+    rules_en: string;
+    rules_ur: string;
+    pitfalls_en: string;
+    pitfalls_ur: string;
+  }>({
+    directions_en: "",
+    directions_ur: "",
+    prompt_en: "",
+    prompt_ur: "",
+    rules_en: "",
+    rules_ur: "",
+    pitfalls_en: "",
+    pitfalls_ur: "",
+  });
+  const [editingTopicForm, setEditingTopicForm] = useState<{
+    topic_id?: string;
+    title_en: string;
+    title_ur: string;
+    concept_en: string;
+    concept_ur: string;
+    demo_en: string;
+    demo_ur: string;
+  } | null>(null);
+  const [editingExampleForm, setEditingExampleForm] = useState<{
+    example_id?: string;
+    stimulus_en: string;
+    stimulus_ur: string;
+    optA: string;
+    optB: string;
+    optC: string;
+    optD: string;
+    optE: string;
+    correct_option_key: string;
+    explanation_en: string;
+    explanation_ur: string;
+    problem_images: string[];
+  } | null>(null);
+  const [isSavingContent, setIsSavingContent] = useState(false);
   const [expandedIds, setExpandedIds] = useState<Record<number, boolean>>(() => {
     const init: Record<number, boolean> = {};
     initialSubjects.forEach((s) => {
@@ -659,7 +713,7 @@ export default function SubjectsManager({
                                         {topics.length} Topics
                                       </span>
                                     )}
-                                    {ch.direction_group_code && learningMap[ch.direction_group_code] && (
+                                    {ch.direction_group_code && learningMapState[ch.direction_group_code] && (
                                       <button
                                         type="button"
                                         onClick={() => {
@@ -667,13 +721,13 @@ export default function SubjectsManager({
                                           setActiveLearningUnit({
                                             title: ch.title,
                                             direction_group_code: ch.direction_group_code,
-                                            learning: learningMap[ch.direction_group_code!],
+                                            learning: learningMapState[ch.direction_group_code!],
                                           });
                                         }}
                                         className="text-xs font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-2.5 py-1 rounded-lg transition cursor-pointer"
                                         title="View bilingual learning notes, teaching topics, worked examples, and checkpoint"
                                       >
-                                        Notes ({learningMap[ch.direction_group_code].topics?.length || 0}) &amp; Examples ({learningMap[ch.direction_group_code].examples?.length || 0})
+                                        Notes ({learningMapState[ch.direction_group_code].topics?.length || 0}) &amp; Examples ({learningMapState[ch.direction_group_code].examples?.length || 0})
                                       </button>
                                     )}
                                     <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
@@ -704,7 +758,7 @@ export default function SubjectsManager({
                             {hasTopics && isChExpanded && (
                               <div className="ml-6 pl-4 border-l-2 border-teal-200 space-y-1.5">
                                 {topics.map((tp) => {
-                                  const hasNotes = tp.direction_group_code && learningMap[tp.direction_group_code];
+                                  const hasNotes = tp.direction_group_code && learningMapState[tp.direction_group_code];
                                   return (
                                     <div
                                       key={tp.id}
@@ -739,12 +793,12 @@ export default function SubjectsManager({
                                               setActiveLearningUnit({
                                                 title: tp.title,
                                                 direction_group_code: tp.direction_group_code,
-                                                learning: learningMap[tp.direction_group_code!],
+                                                learning: learningMapState[tp.direction_group_code!],
                                               });
                                             }}
                                             className="text-[11px] font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 px-2.5 py-1 rounded-lg transition cursor-pointer"
                                           >
-                                            Notes ({learningMap[tp.direction_group_code!].topics?.length || 0}) &amp; Examples ({learningMap[tp.direction_group_code!].examples?.length || 0})
+                                            Notes ({learningMapState[tp.direction_group_code!].topics?.length || 0}) &amp; Examples ({learningMapState[tp.direction_group_code!].examples?.length || 0})
                                           </button>
                                         )}
                                         <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
@@ -785,241 +839,1000 @@ export default function SubjectsManager({
         const pitUr = parseArr(learning.pitfalls_json_ur);
 
         return (
-          <div
-            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
-            onClick={() => setActiveLearningUnit(null)}
-          >
-            <div
-              className="bg-white w-full max-w-4xl max-h-[90vh] rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0">
-                <div>
-                  <span className="text-[10px] font-black uppercase tracking-wider text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
-                    {learning.curriculum_id || direction_group_code} • {learning.sub_title_en}
-                  </span>
-                  <h3 className="text-base sm:text-lg font-extrabold text-slate-900 mt-1">
-                    {title}
-                  </h3>
-                </div>
+          <div className="fixed inset-0 z-50 bg-slate-100 flex flex-col overflow-hidden">
+            {/* Top LMS Reader Bar */}
+            <header className="px-4 sm:px-6 py-3 bg-slate-900 text-white border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-sm">
+              <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => setActiveLearningUnit(null)}
-                  className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer shrink-0"
                 >
-                  <X className="w-5 h-5" />
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Back to Curriculum</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setShowReaderSidebar((v) => !v)}
+                  className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition cursor-pointer shrink-0"
+                  title={showReaderSidebar ? "Hide Curriculum Sidebar" : "Show Curriculum Sidebar"}
+                >
+                  {showReaderSidebar ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
+                </button>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-teal-300 bg-teal-500/20 px-2 py-0.5 rounded border border-teal-400/30">
+                      {learning.curriculum_id || direction_group_code} • {learning.sub_title_en}
+                    </span>
+                  </div>
+                  <h3 className="text-sm sm:text-base font-extrabold text-white truncate mt-0.5">
+                    {title}
+                    {learning.title_ur && (
+                      <span dir="rtl" className="font-urdu text-base text-slate-300 font-normal ml-2">
+                        ({learning.title_ur})
+                      </span>
+                    )}
+                  </h3>
+                </div>
               </div>
 
-              <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-5 text-sm">
-                <div className="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-2">
-                  <div className="text-xs font-extrabold uppercase text-indigo-800">Directions / ہدایات</div>
-                  <p className="text-indigo-950 font-medium">{learning.directions_en}</p>
-                  {learning.directions_ur && (
-                    <p dir="rtl" className="font-urdu text-lg text-indigo-950 leading-loose">
-                      {learning.directions_ur}
-                    </p>
-                  )}
-                </div>
-
-                {(rulesEn.length > 0 || pitEn.length > 0) && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {rulesEn.length > 0 && (
-                      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                        <div className="text-xs font-extrabold uppercase text-slate-700">Key Rules</div>
-                        <ul className="list-disc pl-4 space-y-1 text-xs text-slate-700">
-                          {rulesEn.map((r, i) => <li key={i}>{r}</li>)}
-                        </ul>
-                        {rulesUr.length > 0 && (
-                          <ul dir="rtl" className="list-disc pr-4 space-y-1 font-urdu text-base text-slate-800 pt-2 border-t border-slate-200">
-                            {rulesUr.map((r, i) => <li key={i}>{r}</li>)}
-                          </ul>
-                        )}
-                      </div>
-                    )}
-                    {pitEn.length > 0 && (
-                      <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2">
-                        <div className="text-xs font-extrabold uppercase text-amber-800">Common Pitfall</div>
-                        {pitEn.map((p, i) => <p key={i} className="text-xs text-amber-950">{p}</p>)}
-                        {pitUr.map((p, i) => <p key={i} dir="rtl" className="font-urdu text-base text-amber-900">{p}</p>)}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {(learning.references || []).map((ref: any) => {
-                  let payload: any = {};
-                  try { payload = JSON.parse(ref.payload_json || "{}"); } catch {}
-                  const rows = Array.isArray(payload.rows) ? payload.rows : [];
-                  const affixList = Array.isArray(payload) ? payload : [];
-                  return (
-                    <div key={ref.reference_id} className="p-4 rounded-2xl bg-slate-900 text-white space-y-2">
-                      <div className="text-xs font-bold text-amber-400">{ref.title_en}</div>
-                      {rows.length > 0 && (
-                        <div dir="ltr" className="overflow-x-auto pb-1">
-                          <div className="flex flex-col items-center gap-1 min-w-max mx-auto">
-                            {rows.map((row: any[], rIdx: number) => (
-                              <div key={rIdx} className="flex items-center gap-1">
-                                {row.map((cell, cIdx) => (
-                                  <span key={cIdx} className="w-7 h-6 rounded bg-slate-800 border border-slate-700 text-[10px] font-mono font-bold flex items-center justify-center">
-                                    {String(cell)}
-                                  </span>
-                                ))}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                      {ref.asset_type === "affix_table" && affixList.length > 0 && (
-                        <div className="overflow-x-auto max-h-56 rounded-xl border border-slate-700">
-                          <table className="w-full text-left text-[11px]">
-                            <thead className="bg-slate-800 text-amber-300 sticky top-0">
-                              <tr>
-                                <th className="px-2.5 py-1.5">Kind</th>
-                                <th className="px-2.5 py-1.5">Segment</th>
-                                <th className="px-2.5 py-1.5">Meaning</th>
-                                <th className="px-2.5 py-1.5">Examples</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-800">
-                              {affixList.map((row: any, idx: number) => (
-                                <tr key={idx}>
-                                  <td className="px-2.5 py-1 uppercase text-slate-400">{row.kind}</td>
-                                  <td className="px-2.5 py-1 font-mono font-bold text-white">{row.segment}</td>
-                                  <td className="px-2.5 py-1 text-slate-300">{row.meaning}</td>
-                                  <td className="px-2.5 py-1 font-mono text-emerald-300">{row.examples}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-
-                {(learning.topics || []).length > 0 && (
-                  <div className="space-y-2.5">
-                    <div className="text-xs font-extrabold uppercase text-slate-700">
-                      Detailed Teaching Subtopics ({learning.topics.length})
-                    </div>
-                    <div className="grid grid-cols-1 gap-2.5">
-                      {learning.topics.map((tp: any) => (
-                        <div key={tp.topic_id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-extrabold text-slate-900">
-                              <span className="font-mono text-indigo-600 mr-1.5">{tp.topic_id}</span>
-                              {tp.title_en}
-                            </span>
-                            {tp.title_ur && (
-                              <span dir="rtl" className="font-urdu text-base text-slate-700">{tp.title_ur}</span>
-                            )}
-                          </div>
-                          <p className="text-slate-700"><span className="font-bold text-slate-900">Concept:</span> {tp.concept_en}</p>
-                          {tp.concept_ur && <p dir="rtl" className="font-urdu text-base text-slate-700">{tp.concept_ur}</p>}
-                          {tp.demo_en && (
-                            <p className="text-emerald-800 bg-emerald-50/70 px-2.5 py-1 rounded-lg border border-emerald-200 font-mono">
-                              <span className="font-sans font-bold">Demo:</span> {tp.demo_en}
-                            </p>
-                          )}
-                          {tp.demo_ur && <p dir="rtl" className="font-urdu text-base text-emerald-900">{tp.demo_ur}</p>}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="space-y-3">
-                  <div className="text-xs font-extrabold uppercase text-slate-700">
-                    Worked Examples ({learning.examples?.length || 0})
-                  </div>
-                  {(learning.examples || []).map((ex: any, eIdx: number) => (
-                    <div key={ex.example_id} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
-                      <div className="font-extrabold text-indigo-700">
-                        Example {eIdx + 1}: <span dir="ltr" className="font-mono text-slate-900">{ex.stimulus_en}</span>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {(ex.options || []).map((o: any) => {
-                          const isCorr = o.option_key === ex.correct_option_key;
-                          return (
-                            <div
-                              key={o.option_id}
-                              className={`px-3 py-2 rounded-xl border flex items-center gap-2 font-semibold ${
-                                isCorr ? "bg-emerald-50 border-emerald-400 text-emerald-900" : "bg-white border-slate-200 text-slate-700"
-                              }`}
-                            >
-                              <span className={`w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center ${isCorr ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600"}`}>
-                                {o.option_key}
-                              </span>
-                              <span>{o.label_en}</span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                      {ex.explanation_en && (
-                        <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-slate-700 space-y-1">
-                          <div><span className="font-bold text-amber-900">Explanation:</span> {ex.explanation_en}</div>
-                          {ex.explanation_ur && (
-                            <div dir="rtl" className="font-urdu text-base text-slate-800">{ex.explanation_ur}</div>
-                          )}
-                        </div>
-                      )}
-                    </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                {/* Language Switcher */}
+                <div className="flex items-center bg-slate-800 p-1 rounded-xl border border-slate-700 text-[11px] font-bold">
+                  <Languages className="w-3.5 h-3.5 text-slate-400 mx-1.5" />
+                  {(["bilingual", "en", "ur"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setReaderLangMode(mode)}
+                      className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                        readerLangMode === mode
+                          ? "bg-teal-600 text-white shadow-xs"
+                          : "text-slate-300 hover:text-white"
+                      }`}
+                    >
+                      {mode === "bilingual" ? "Bilingual" : mode === "en" ? "English" : "اردو"}
+                    </button>
                   ))}
                 </div>
 
-                {learning.checkpoint && (() => {
-                  const cp = learning.checkpoint;
-                  let cpOpts: { key: string; text: string }[] = [];
-                  try { cpOpts = JSON.parse(cp.options_json || "[]"); } catch {}
+                {(() => {
+                  const flatUnits: Array<{ title: string; code: string; learning: any }> = [];
+                  subjects.forEach((s) => {
+                    (s.chapters || []).forEach((ch) => {
+                      if (ch.direction_group_code && learningMapState[ch.direction_group_code]) {
+                        flatUnits.push({ title: ch.title, code: ch.direction_group_code, learning: learningMapState[ch.direction_group_code] });
+                      }
+                      (ch.topics || []).forEach((tp) => {
+                        if (tp.direction_group_code && learningMapState[tp.direction_group_code]) {
+                          flatUnits.push({ title: tp.title, code: tp.direction_group_code, learning: learningMapState[tp.direction_group_code] });
+                        }
+                      });
+                    });
+                  });
+                  const curIdx = flatUnits.findIndex((u) => u.code === direction_group_code);
+                  const prevU = curIdx > 0 ? flatUnits[curIdx - 1] : null;
+                  const nextU = curIdx >= 0 && curIdx < flatUnits.length - 1 ? flatUnits[curIdx + 1] : null;
                   return (
-                    <div className="p-4 rounded-2xl bg-violet-50/70 border border-violet-200 space-y-2.5 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-extrabold uppercase text-violet-900">
-                          Independent Mastery Checkpoint ({cp.unit_code})
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setShowCheckpointAnswer((v) => !v)}
-                          className="px-2.5 py-1 rounded-lg bg-violet-700 hover:bg-violet-800 text-white text-[11px] font-bold cursor-pointer"
-                        >
-                          {showCheckpointAnswer ? "Hide Answer Key" : "Reveal Answer Key"}
-                        </button>
-                      </div>
-                      <p className="font-semibold text-slate-900">{cp.prompt_en}</p>
-                      {cp.prompt_ur && <p dir="rtl" className="font-urdu text-base text-slate-800">{cp.prompt_ur}</p>}
-                      {cp.stimulus_text && (
-                        <pre dir="ltr" className="p-2.5 rounded-xl bg-white border border-violet-200 font-mono text-slate-900 whitespace-pre-wrap">
-                          {cp.stimulus_text}
-                        </pre>
-                      )}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {cpOpts.map((o) => {
-                          const isCorr = showCheckpointAnswer && o.key === cp.correct_option_key;
-                          return (
-                            <div
-                              key={o.key}
-                              className={`px-3 py-2 rounded-xl border flex items-center gap-2 font-semibold ${
-                                isCorr ? "bg-emerald-50 border-emerald-400 text-emerald-900" : "bg-white border-violet-200 text-slate-700"
-                              }`}
-                            >
-                              <span className={`w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center ${isCorr ? "bg-emerald-600 text-white" : "bg-violet-100 text-violet-700"}`}>
-                                {o.key}
-                              </span>
-                              <span>{o.text}</span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                      {showCheckpointAnswer && (
-                        <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-slate-800 space-y-1">
-                          <div><span className="font-bold text-emerald-900">Answer ({cp.correct_option_key}):</span> {cp.explanation_en}</div>
-                          {cp.explanation_ur && <div dir="rtl" className="font-urdu text-base text-emerald-950">{cp.explanation_ur}</div>}
-                        </div>
-                      )}
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={!prevU}
+                        onClick={() => {
+                          if (!prevU) return;
+                          setShowCheckpointAnswer(false);
+                          setActiveLearningUnit({ title: prevU.title, direction_group_code: prevU.code, learning: prevU.learning });
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-bold flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" />
+                        <span>Prev</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!nextU}
+                        onClick={() => {
+                          if (!nextU) return;
+                          setShowCheckpointAnswer(false);
+                          setActiveLearningUnit({ title: nextU.title, direction_group_code: nextU.code, learning: nextU.learning });
+                        }}
+                        className="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-xs font-bold flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed"
+                      >
+                        <span>Next</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
                     </div>
                   );
                 })()}
+              </div>
+            </header>
+
+            {/* Full-Viewport Split Workspace */}
+            <div className="flex-1 min-h-0 flex overflow-hidden">
+              {/* Left Curriculum Sidebar */}
+              {showReaderSidebar && (
+                <aside className="w-80 lg:w-96 bg-white border-r border-slate-200 flex flex-col shrink-0 overflow-hidden">
+                  <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/80 flex items-center justify-between">
+                    <span className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                      <BookOpen className="w-4 h-4 text-teal-600" />
+                      <span>Course Curriculum</span>
+                    </span>
+                    <span className="text-[11px] font-bold text-slate-500">
+                      {Object.keys(learningMap).length} Lectures
+                    </span>
+                  </div>
+                  <div className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-3">
+                    {subjects
+                      .filter((s) => (s.chapters || []).some((ch) => (ch.direction_group_code && learningMapState[ch.direction_group_code]) || (ch.topics || []).some((tp) => tp.direction_group_code && learningMapState[tp.direction_group_code])))
+                      .map((subj) => (
+                        <div key={subj.id} className="space-y-1.5">
+                          <div className="px-2 py-1 text-[11px] font-black uppercase tracking-wider text-slate-500">
+                            {subj.code} — {subj.name}
+                          </div>
+                          {(subj.chapters || []).map((ch) => {
+                            const chTopics = (ch.topics || []).filter((tp) => tp.direction_group_code && learningMapState[tp.direction_group_code]);
+                            const chDirect = ch.direction_group_code && learningMapState[ch.direction_group_code];
+                            if (chTopics.length === 0 && !chDirect) return null;
+                            return (
+                              <div key={ch.id} className="space-y-1">
+                                <div className="px-2.5 py-1.5 rounded-lg bg-slate-100/80 text-xs font-extrabold text-slate-800 flex items-center justify-between gap-2">
+                                  <span className="truncate">Ch {ch.chapter_number}. {ch.title}</span>
+                                  <span className="text-[10px] text-slate-500 shrink-0">{chTopics.length || 1}</span>
+                                </div>
+                                {chDirect && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setShowCheckpointAnswer(false);
+                                      setActiveLearningUnit({
+                                        title: ch.title,
+                                        direction_group_code: ch.direction_group_code,
+                                        learning: learningMapState[ch.direction_group_code!],
+                                      });
+                                    }}
+                                    className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold transition flex items-center justify-between gap-2 cursor-pointer ${
+                                      direction_group_code === ch.direction_group_code
+                                        ? "bg-teal-600 text-white shadow-xs"
+                                        : "text-slate-700 hover:bg-teal-50 hover:text-teal-900"
+                                    }`}
+                                  >
+                                    <span className="truncate">{ch.title}</span>
+                                  </button>
+                                )}
+                                <div className="pl-2 space-y-0.5">
+                                  {chTopics.map((tp) => {
+                                    const isActive = direction_group_code === tp.direction_group_code;
+                                    return (
+                                      <button
+                                        key={tp.id}
+                                        type="button"
+                                        onClick={() => {
+                                          setShowCheckpointAnswer(false);
+                                          setActiveLearningUnit({
+                                            title: tp.title,
+                                            direction_group_code: tp.direction_group_code,
+                                            learning: learningMapState[tp.direction_group_code!],
+                                          });
+                                        }}
+                                        className={`w-full text-left px-2.5 py-2 rounded-xl text-xs transition flex items-center justify-between gap-2 cursor-pointer ${
+                                          isActive
+                                            ? "bg-teal-600 text-white font-bold shadow-xs"
+                                            : "text-slate-700 hover:bg-slate-100 font-medium"
+                                        }`}
+                                      >
+                                        <span className="truncate">{tp.topic_number}. {tp.title}</span>
+                                        <span className={`text-[10px] px-1.5 py-0.5 rounded shrink-0 ${isActive ? "bg-teal-500 text-white" : "bg-slate-100 text-slate-500"}`}>
+                                          {tp.question_count || 0}Q
+                                        </span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ))}
+                  </div>
+                </aside>
+              )}
+
+              {/* Main Full-Width Lecture Content Area */}
+              <div className="flex-1 min-w-0 overflow-y-auto overscroll-contain p-5 sm:p-8">
+                <div className="w-full max-w-7xl mx-auto space-y-6 text-sm pb-10">
+                  {/* Directions & Prompt */}
+                  <div className="p-5 sm:p-6 rounded-2xl bg-white border-2 border-indigo-200 shadow-2xs space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-black uppercase tracking-wider text-indigo-800 flex items-center gap-1.5">
+                        <FileText className="w-4 h-4 text-indigo-600" />
+                        <span>Directions / ہدایات</span>
+                      </span>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {learning.prompt_en && !isEditingGroupMeta && (
+                          <span className="text-xs font-semibold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200">
+                            Prompt: {learning.prompt_en}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isEditingGroupMeta) {
+                              setIsEditingGroupMeta(false);
+                            } else {
+                              setGroupEditForm({
+                                directions_en: learning.directions_en || "",
+                                directions_ur: learning.directions_ur || "",
+                                prompt_en: learning.prompt_en || "",
+                                prompt_ur: learning.prompt_ur || "",
+                                rules_en: rulesEn.join("\n"),
+                                rules_ur: rulesUr.join("\n"),
+                                pitfalls_en: pitEn.join("\n"),
+                                pitfalls_ur: pitUr.join("\n"),
+                              });
+                              setIsEditingGroupMeta(true);
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>{isEditingGroupMeta ? "Cancel Edit" : "Edit Directions & Rules"}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {isEditingGroupMeta ? (
+                      <div className="space-y-3 pt-2 border-t border-indigo-100">
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                          <div className="space-y-1">
+                            <label className="text-[11px] font-bold text-slate-600 uppercase">Directions (English)</label>
+                            <textarea
+                              rows={3}
+                              value={groupEditForm.directions_en}
+                              onChange={(e) => setGroupEditForm({ ...groupEditForm, directions_en: e.target.value })}
+                              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[11px] font-bold text-slate-600 uppercase">Directions (Urdu)</label>
+                            <textarea
+                              rows={3}
+                              dir="rtl"
+                              value={groupEditForm.directions_ur}
+                              onChange={(e) => setGroupEditForm({ ...groupEditForm, directions_ur: e.target.value })}
+                              className="w-full px-3 py-2 text-base font-urdu border border-slate-300 rounded-xl"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[11px] font-bold text-slate-600 uppercase">Prompt (English)</label>
+                            <input
+                              type="text"
+                              value={groupEditForm.prompt_en}
+                              onChange={(e) => setGroupEditForm({ ...groupEditForm, prompt_en: e.target.value })}
+                              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[11px] font-bold text-slate-600 uppercase">Prompt (Urdu)</label>
+                            <input
+                              type="text"
+                              dir="rtl"
+                              value={groupEditForm.prompt_ur}
+                              onChange={(e) => setGroupEditForm({ ...groupEditForm, prompt_ur: e.target.value })}
+                              className="w-full px-3 py-2 text-base font-urdu border border-slate-300 rounded-xl"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[11px] font-bold text-slate-600 uppercase">Key Rules (English — one per line)</label>
+                            <textarea
+                              rows={3}
+                              value={groupEditForm.rules_en}
+                              onChange={(e) => setGroupEditForm({ ...groupEditForm, rules_en: e.target.value })}
+                              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[11px] font-bold text-slate-600 uppercase">Key Rules (Urdu — one per line)</label>
+                            <textarea
+                              rows={3}
+                              dir="rtl"
+                              value={groupEditForm.rules_ur}
+                              onChange={(e) => setGroupEditForm({ ...groupEditForm, rules_ur: e.target.value })}
+                              className="w-full px-3 py-2 text-base font-urdu border border-slate-300 rounded-xl"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[11px] font-bold text-slate-600 uppercase">Common Pitfalls (English — one per line)</label>
+                            <textarea
+                              rows={2}
+                              value={groupEditForm.pitfalls_en}
+                              onChange={(e) => setGroupEditForm({ ...groupEditForm, pitfalls_en: e.target.value })}
+                              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[11px] font-bold text-slate-600 uppercase">Common Pitfalls (Urdu — one per line)</label>
+                            <textarea
+                              rows={2}
+                              dir="rtl"
+                              value={groupEditForm.pitfalls_ur}
+                              onChange={(e) => setGroupEditForm({ ...groupEditForm, pitfalls_ur: e.target.value })}
+                              className="w-full px-3 py-2 text-base font-urdu border border-slate-300 rounded-xl"
+                            />
+                          </div>
+                        </div>
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            disabled={isSavingContent}
+                            onClick={async () => {
+                              if (!direction_group_code) return;
+                              setIsSavingContent(true);
+                              try {
+                                const rules_en = groupEditForm.rules_en.split("\n").map((s) => s.trim()).filter(Boolean);
+                                const rules_ur = groupEditForm.rules_ur.split("\n").map((s) => s.trim()).filter(Boolean);
+                                const pitfalls_en = groupEditForm.pitfalls_en.split("\n").map((s) => s.trim()).filter(Boolean);
+                                const pitfalls_ur = groupEditForm.pitfalls_ur.split("\n").map((s) => s.trim()).filter(Boolean);
+                                const res = await fetch("/api/admin/verbal-learning", {
+                                  method: "PUT",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({
+                                    action: "update_group",
+                                    direction_group_code,
+                                    directions_en: groupEditForm.directions_en,
+                                    directions_ur: groupEditForm.directions_ur,
+                                    prompt_en: groupEditForm.prompt_en,
+                                    prompt_ur: groupEditForm.prompt_ur,
+                                    rules_en,
+                                    rules_ur,
+                                    pitfalls_en,
+                                    pitfalls_ur,
+                                  }),
+                                });
+                                if (!res.ok) throw new Error("Failed to save");
+                                const updatedLearning = {
+                                  ...learning,
+                                  directions_en: groupEditForm.directions_en,
+                                  directions_ur: groupEditForm.directions_ur,
+                                  prompt_en: groupEditForm.prompt_en,
+                                  prompt_ur: groupEditForm.prompt_ur,
+                                  rules_json_en: JSON.stringify(rules_en),
+                                  rules_json_ur: JSON.stringify(rules_ur),
+                                  pitfalls_json_en: JSON.stringify(pitfalls_en),
+                                  pitfalls_json_ur: JSON.stringify(pitfalls_ur),
+                                };
+                                setLearningMapState((prev) => ({ ...prev, [direction_group_code]: updatedLearning }));
+                                setActiveLearningUnit((prev) => (prev ? { ...prev, learning: updatedLearning } : null));
+                                setIsEditingGroupMeta(false);
+                                showNotice("Directions & rules saved.");
+                              } catch {
+                                showNotice("Failed to save directions.", "error");
+                              } finally {
+                                setIsSavingContent(false);
+                              }
+                            }}
+                            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                          >
+                            {isSavingContent ? "Saving..." : "Save Directions & Rules"}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className={readerLangMode === "bilingual" ? "grid grid-cols-1 lg:grid-cols-2 gap-4 items-start" : ""}>
+                        {readerLangMode !== "ur" && (
+                          <p className="text-base text-slate-900 font-medium leading-relaxed">{learning.directions_en}</p>
+                        )}
+                        {readerLangMode !== "en" && learning.directions_ur && (
+                          <p dir="rtl" className="font-urdu text-xl text-indigo-950 leading-loose bg-indigo-50/50 p-3.5 rounded-xl border border-indigo-100">
+                            {learning.directions_ur}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Key Rules & Common Pitfalls */}
+                  {(rulesEn.length > 0 || pitEn.length > 0) && (
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                      {rulesEn.length > 0 && (
+                        <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-3">
+                          <div className="text-xs font-black uppercase tracking-wider text-slate-700">Key Rules &amp; Method / اصول و قواعد</div>
+                          {readerLangMode !== "ur" && (
+                            <ul className="list-disc pl-5 space-y-1.5 text-sm text-slate-700">
+                              {rulesEn.map((r, i) => <li key={i}>{r}</li>)}
+                            </ul>
+                          )}
+                          {readerLangMode !== "en" && rulesUr.length > 0 && (
+                            <ul dir="rtl" className="list-disc pr-5 space-y-1.5 font-urdu text-lg text-slate-800 pt-3 border-t border-slate-100">
+                              {rulesUr.map((r, i) => <li key={i}>{r}</li>)}
+                            </ul>
+                          )}
+                        </div>
+                      )}
+                      {pitEn.length > 0 && (
+                        <div className="p-5 rounded-2xl bg-amber-50/80 border border-amber-200 shadow-2xs space-y-3">
+                          <div className="text-xs font-black uppercase tracking-wider text-amber-800">Common Pitfall / عام غلطی</div>
+                          {readerLangMode !== "ur" && pitEn.map((p, i) => <p key={i} className="text-sm text-amber-950 font-medium">{p}</p>)}
+                          {readerLangMode !== "en" && pitUr.map((p, i) => <p key={i} dir="rtl" className="font-urdu text-lg text-amber-900">{p}</p>)}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Reference Assets */}
+                  {(learning.references || []).map((ref: any) => {
+                    let payload: any = {};
+                    try { payload = JSON.parse(ref.payload_json || "{}"); } catch {}
+                    const rows = Array.isArray(payload.rows) ? payload.rows : [];
+                    const affixList = Array.isArray(payload) ? payload : [];
+                    return (
+                      <div key={ref.reference_id} className="p-5 rounded-2xl bg-slate-900 text-white space-y-3 shadow-sm">
+                        <div className="text-xs font-bold text-amber-400 uppercase tracking-wider">{ref.title_en}</div>
+                        {rows.length > 0 && (
+                          <div dir="ltr" className="overflow-x-auto pb-1">
+                            <div className="flex flex-col items-center gap-1 min-w-max mx-auto">
+                              {rows.map((row: any[], rIdx: number) => (
+                                <div key={rIdx} className="flex items-center gap-1">
+                                  {row.map((cell, cIdx) => (
+                                    <span key={cIdx} className="w-8 h-7 rounded bg-slate-800 border border-slate-700 text-xs font-mono font-bold flex items-center justify-center">
+                                      {String(cell)}
+                                    </span>
+                                  ))}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        {ref.asset_type === "affix_table" && affixList.length > 0 && (
+                          <div className="overflow-x-auto max-h-64 rounded-xl border border-slate-700">
+                            <table className="w-full text-left text-xs">
+                              <thead className="bg-slate-800 text-amber-300 sticky top-0">
+                                <tr>
+                                  <th className="px-3 py-2">Kind</th>
+                                  <th className="px-3 py-2">Segment</th>
+                                  <th className="px-3 py-2">Meaning</th>
+                                  <th className="px-3 py-2">Examples</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-800">
+                                {affixList.map((row: any, idx: number) => (
+                                  <tr key={idx}>
+                                    <td className="px-3 py-1.5 uppercase text-slate-400">{row.kind}</td>
+                                    <td className="px-3 py-1.5 font-mono font-bold text-white">{row.segment}</td>
+                                    <td className="px-3 py-1.5 text-slate-300">{row.meaning}</td>
+                                    <td className="px-3 py-1.5 font-mono text-emerald-300">{row.examples}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+
+                  {/* Detailed Teaching Subtopics */}
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                        <Sparkles className="w-4 h-4 text-teal-600" />
+                        <span>Detailed Teaching Subtopics ({(learning.topics || []).length})</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingTopicForm({
+                            title_en: "",
+                            title_ur: "",
+                            concept_en: "",
+                            concept_ur: "",
+                            demo_en: "",
+                            demo_ur: "",
+                          })
+                        }
+                        className="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add Subtopic</span>
+                      </button>
+                    </div>
+
+                    {editingTopicForm && (
+                      <div className="p-4 rounded-2xl bg-teal-50/70 border-2 border-teal-300 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-extrabold uppercase text-teal-900">
+                            {editingTopicForm.topic_id ? `Edit Subtopic (${editingTopicForm.topic_id})` : "New Teaching Subtopic"}
+                          </span>
+                          <button type="button" onClick={() => setEditingTopicForm(null)} className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer">
+                            Cancel
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                          <input
+                            type="text"
+                            placeholder="Title (English)"
+                            value={editingTopicForm.title_en}
+                            onChange={(e) => setEditingTopicForm({ ...editingTopicForm, title_en: e.target.value })}
+                            className="px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl"
+                          />
+                          <input
+                            type="text"
+                            dir="rtl"
+                            placeholder="عنوان (اردو)"
+                            value={editingTopicForm.title_ur}
+                            onChange={(e) => setEditingTopicForm({ ...editingTopicForm, title_ur: e.target.value })}
+                            className="px-3 py-2 text-base font-urdu bg-white border border-slate-300 rounded-xl"
+                          />
+                          <textarea
+                            rows={2}
+                            placeholder="Concept / Explanation (English)"
+                            value={editingTopicForm.concept_en}
+                            onChange={(e) => setEditingTopicForm({ ...editingTopicForm, concept_en: e.target.value })}
+                            className="px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl"
+                          />
+                          <textarea
+                            rows={2}
+                            dir="rtl"
+                            placeholder="تصور / وضاحت (اردو)"
+                            value={editingTopicForm.concept_ur}
+                            onChange={(e) => setEditingTopicForm({ ...editingTopicForm, concept_ur: e.target.value })}
+                            className="px-3 py-2 text-base font-urdu bg-white border border-slate-300 rounded-xl"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Mini Demo (English — Optional)"
+                            value={editingTopicForm.demo_en}
+                            onChange={(e) => setEditingTopicForm({ ...editingTopicForm, demo_en: e.target.value })}
+                            className="px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl"
+                          />
+                          <input
+                            type="text"
+                            dir="rtl"
+                            placeholder="مختصر مثال (اردو — اختیاری)"
+                            value={editingTopicForm.demo_ur}
+                            onChange={(e) => setEditingTopicForm({ ...editingTopicForm, demo_ur: e.target.value })}
+                            className="px-3 py-2 text-base font-urdu bg-white border border-slate-300 rounded-xl"
+                          />
+                        </div>
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            disabled={isSavingContent}
+                            onClick={async () => {
+                              if (!direction_group_code || !editingTopicForm.title_en.trim() || !editingTopicForm.concept_en.trim()) {
+                                showNotice("English title and concept are required.", "error");
+                                return;
+                              }
+                              setIsSavingContent(true);
+                              try {
+                                const res = await fetch("/api/admin/verbal-learning", {
+                                  method: "PUT",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({
+                                    action: "upsert_topic",
+                                    direction_group_code,
+                                    ...editingTopicForm,
+                                  }),
+                                });
+                                const data = (await res.json()) as any;
+                                if (!res.ok) throw new Error(data?.error || "Failed");
+                                const updatedLearning = { ...learning, topics: data.topics };
+                                setLearningMapState((prev) => ({ ...prev, [direction_group_code]: updatedLearning }));
+                                setActiveLearningUnit((prev) => (prev ? { ...prev, learning: updatedLearning } : null));
+                                setEditingTopicForm(null);
+                                showNotice("Subtopic saved.");
+                              } catch {
+                                showNotice("Failed to save subtopic.", "error");
+                              } finally {
+                                setIsSavingContent(false);
+                              }
+                            }}
+                            className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                          >
+                            {isSavingContent ? "Saving..." : "Save Subtopic"}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {(learning.topics || []).length > 0 && (
+                      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                        {learning.topics.map((tp: any) => (
+                          <div key={tp.topic_id} className="p-4 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-2 text-sm">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                              <span className="font-extrabold text-slate-900">
+                                <span className="font-mono text-indigo-600 mr-2">{tp.topic_id}</span>
+                                {tp.title_en}
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                {readerLangMode !== "en" && tp.title_ur && (
+                                  <span dir="rtl" className="font-urdu text-lg text-slate-700 mr-1">{tp.title_ur}</span>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setEditingTopicForm({
+                                      topic_id: tp.topic_id,
+                                      title_en: tp.title_en || "",
+                                      title_ur: tp.title_ur || "",
+                                      concept_en: tp.concept_en || "",
+                                      concept_ur: tp.concept_ur || "",
+                                      demo_en: tp.demo_en || "",
+                                      demo_ur: tp.demo_ur || "",
+                                    })
+                                  }
+                                  className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 cursor-pointer"
+                                  title="Edit Subtopic"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    if (!direction_group_code || !confirm(`Delete subtopic "${tp.title_en}"?`)) return;
+                                    try {
+                                      const res = await fetch("/api/admin/verbal-learning", {
+                                        method: "DELETE",
+                                        headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({ action: "delete_topic", topic_id: tp.topic_id }),
+                                      });
+                                      if (!res.ok) throw new Error("Failed");
+                                      const updatedLearning = {
+                                        ...learning,
+                                        topics: (learning.topics || []).filter((x: any) => x.topic_id !== tp.topic_id),
+                                      };
+                                      setLearningMapState((prev) => ({ ...prev, [direction_group_code]: updatedLearning }));
+                                      setActiveLearningUnit((prev) => (prev ? { ...prev, learning: updatedLearning } : null));
+                                      showNotice("Subtopic deleted.");
+                                    } catch {
+                                      showNotice("Failed to delete subtopic.", "error");
+                                    }
+                                  }}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                  title="Delete Subtopic"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                            {readerLangMode !== "ur" && (
+                              <p className="text-slate-700 leading-relaxed"><span className="font-bold text-slate-900">Concept:</span> {tp.concept_en}</p>
+                            )}
+                            {readerLangMode !== "en" && tp.concept_ur && (
+                              <p dir="rtl" className="font-urdu text-lg text-slate-800 leading-loose">{tp.concept_ur}</p>
+                            )}
+                            {readerLangMode !== "ur" && tp.demo_en && (
+                              <p className="text-emerald-900 bg-emerald-50/70 px-3 py-2 rounded-xl border border-emerald-200 font-mono text-xs">
+                                <span className="font-sans font-bold">Demo:</span> {tp.demo_en}
+                              </p>
+                            )}
+                            {readerLangMode !== "en" && tp.demo_ur && (
+                              <p dir="rtl" className="font-urdu text-lg text-emerald-900 bg-emerald-50/40 px-3 py-1.5 rounded-xl">{tp.demo_ur}</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Worked Examples */}
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-xs font-black uppercase tracking-wider text-slate-700">
+                        Worked Examples ({(learning.examples || []).length})
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingExampleForm({
+                            stimulus_en: "",
+                            stimulus_ur: "",
+                            optA: "",
+                            optB: "",
+                            optC: "",
+                            optD: "",
+                            optE: "",
+                            correct_option_key: "A",
+                            explanation_en: "",
+                            explanation_ur: "",
+                            problem_images: [],
+                          })
+                        }
+                        className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add Worked Example</span>
+                      </button>
+                    </div>
+
+                    {editingExampleForm && (
+                      <div className="p-4 rounded-2xl bg-indigo-50/70 border-2 border-indigo-300 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-extrabold uppercase text-indigo-900">
+                            {editingExampleForm.example_id ? `Edit Example (${editingExampleForm.example_id})` : "New Worked Example"}
+                          </span>
+                          <button type="button" onClick={() => setEditingExampleForm(null)} className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer">
+                            Cancel
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                          <textarea
+                            rows={2}
+                            placeholder="Example Question / Stimulus (English)"
+                            value={editingExampleForm.stimulus_en}
+                            onChange={(e) => setEditingExampleForm({ ...editingExampleForm, stimulus_en: e.target.value })}
+                            className="px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl"
+                          />
+                          <textarea
+                            rows={2}
+                            dir="rtl"
+                            placeholder="مثال کا سوال (اردو)"
+                            value={editingExampleForm.stimulus_ur}
+                            onChange={(e) => setEditingExampleForm({ ...editingExampleForm, stimulus_ur: e.target.value })}
+                            className="px-3 py-2 text-base font-urdu bg-white border border-slate-300 rounded-xl"
+                          />
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                          <input type="text" placeholder="Option A" value={editingExampleForm.optA} onChange={(e) => setEditingExampleForm({ ...editingExampleForm, optA: e.target.value })} className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-xl" />
+                          <input type="text" placeholder="Option B" value={editingExampleForm.optB} onChange={(e) => setEditingExampleForm({ ...editingExampleForm, optB: e.target.value })} className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-xl" />
+                          <input type="text" placeholder="Option C" value={editingExampleForm.optC} onChange={(e) => setEditingExampleForm({ ...editingExampleForm, optC: e.target.value })} className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-xl" />
+                          <input type="text" placeholder="Option D" value={editingExampleForm.optD} onChange={(e) => setEditingExampleForm({ ...editingExampleForm, optD: e.target.value })} className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-xl" />
+                          <select
+                            value={editingExampleForm.correct_option_key}
+                            onChange={(e) => setEditingExampleForm({ ...editingExampleForm, correct_option_key: e.target.value })}
+                            className="px-2.5 py-1.5 text-xs font-bold bg-emerald-50 border border-emerald-300 rounded-xl"
+                          >
+                            <option value="A">Correct: A</option>
+                            <option value="B">Correct: B</option>
+                            <option value="C">Correct: C</option>
+                            <option value="D">Correct: D</option>
+                            <option value="E">Correct: E</option>
+                          </select>
+                        </div>
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                          <textarea
+                            rows={2}
+                            placeholder="Explanation (English)"
+                            value={editingExampleForm.explanation_en}
+                            onChange={(e) => setEditingExampleForm({ ...editingExampleForm, explanation_en: e.target.value })}
+                            className="px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl"
+                          />
+                          <textarea
+                            rows={2}
+                            dir="rtl"
+                            placeholder="تشریح (اردو)"
+                            value={editingExampleForm.explanation_ur}
+                            onChange={(e) => setEditingExampleForm({ ...editingExampleForm, explanation_ur: e.target.value })}
+                            className="px-3 py-2 text-base font-urdu bg-white border border-slate-300 rounded-xl"
+                          />
+                        </div>
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            disabled={isSavingContent}
+                            onClick={async () => {
+                              if (!direction_group_code || !editingExampleForm.stimulus_en.trim()) {
+                                showNotice("Example question stimulus is required.", "error");
+                                return;
+                              }
+                              setIsSavingContent(true);
+                              try {
+                                const opts = [
+                                  { key: "A", text: editingExampleForm.optA },
+                                  { key: "B", text: editingExampleForm.optB },
+                                  { key: "C", text: editingExampleForm.optC },
+                                  { key: "D", text: editingExampleForm.optD },
+                                  ...(editingExampleForm.optE ? [{ key: "E", text: editingExampleForm.optE }] : []),
+                                ].filter((o) => o.text.trim() !== "");
+                                const res = await fetch("/api/admin/verbal-learning", {
+                                  method: "PUT",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({
+                                    action: "upsert_example",
+                                    direction_group_code,
+                                    example_id: editingExampleForm.example_id,
+                                    stimulus_en: editingExampleForm.stimulus_en,
+                                    stimulus_ur: editingExampleForm.stimulus_ur,
+                                    correct_option_key: editingExampleForm.correct_option_key,
+                                    explanation_en: editingExampleForm.explanation_en,
+                                    explanation_ur: editingExampleForm.explanation_ur,
+                                    problem_images: editingExampleForm.problem_images,
+                                    options: opts,
+                                  }),
+                                });
+                                const data = (await res.json()) as any;
+                                if (!res.ok) throw new Error(data?.error || "Failed");
+                                const updatedLearning = { ...learning, examples: data.examples };
+                                setLearningMapState((prev) => ({ ...prev, [direction_group_code]: updatedLearning }));
+                                setActiveLearningUnit((prev) => (prev ? { ...prev, learning: updatedLearning } : null));
+                                setEditingExampleForm(null);
+                                showNotice("Worked example saved.");
+                              } catch {
+                                showNotice("Failed to save worked example.", "error");
+                              } finally {
+                                setIsSavingContent(false);
+                              }
+                            }}
+                            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                          >
+                            {isSavingContent ? "Saving..." : "Save Worked Example"}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 gap-4">
+                      {(learning.examples || []).map((ex: any, eIdx: number) => {
+                        let exPayload: any = {};
+                        try { exPayload = JSON.parse(ex.payload_json || "{}"); } catch {}
+                        const exImgs: string[] = Array.isArray(exPayload?.problem_images) ? exPayload.problem_images : [];
+                        return (
+                          <div key={ex.example_id} className="p-5 rounded-2xl bg-white border border-slate-200 shadow-2xs space-y-3 text-sm">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="font-extrabold text-indigo-700">
+                                Example {eIdx + 1}:
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const byKey = new Map<string, string>();
+                                    (ex.options || []).forEach((o: any) => byKey.set(o.option_key, o.label_en || ""));
+                                    setEditingExampleForm({
+                                      example_id: ex.example_id,
+                                      stimulus_en: ex.stimulus_en || "",
+                                      stimulus_ur: ex.stimulus_ur || "",
+                                      optA: byKey.get("A") || "",
+                                      optB: byKey.get("B") || "",
+                                      optC: byKey.get("C") || "",
+                                      optD: byKey.get("D") || "",
+                                      optE: byKey.get("E") || "",
+                                      correct_option_key: ex.correct_option_key || "A",
+                                      explanation_en: ex.explanation_en || "",
+                                      explanation_ur: ex.explanation_ur || "",
+                                      problem_images: exImgs,
+                                    });
+                                  }}
+                                  className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 cursor-pointer"
+                                  title="Edit Example"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    if (!direction_group_code || !confirm(`Delete Example ${eIdx + 1}?`)) return;
+                                    try {
+                                      const res = await fetch("/api/admin/verbal-learning", {
+                                        method: "DELETE",
+                                        headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({ action: "delete_example", example_id: ex.example_id }),
+                                      });
+                                      if (!res.ok) throw new Error("Failed");
+                                      const updatedLearning = {
+                                        ...learning,
+                                        examples: (learning.examples || []).filter((x: any) => x.example_id !== ex.example_id),
+                                      };
+                                      setLearningMapState((prev) => ({ ...prev, [direction_group_code]: updatedLearning }));
+                                      setActiveLearningUnit((prev) => (prev ? { ...prev, learning: updatedLearning } : null));
+                                      showNotice("Worked example deleted.");
+                                    } catch {
+                                      showNotice("Failed to delete worked example.", "error");
+                                    }
+                                  }}
+                                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                  title="Delete Example"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                            <div className={readerLangMode === "bilingual" && ex.stimulus_ur ? "grid grid-cols-1 lg:grid-cols-2 gap-4 items-start" : ""}>
+                              {readerLangMode !== "ur" && (
+                                <div dir="ltr" className="font-semibold text-slate-900 whitespace-pre-wrap">{ex.stimulus_en}</div>
+                              )}
+                              {readerLangMode !== "en" && ex.stimulus_ur && (
+                                <div dir="rtl" className="font-urdu text-lg text-slate-900 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/70">
+                                  {ex.stimulus_ur}
+                                </div>
+                              )}
+                            </div>
+                            {exImgs.length > 0 && (
+                              <div className="flex flex-wrap gap-3">
+                                {exImgs.map((imgUrl, idx) => (
+                                  <div key={idx} className="bg-slate-50 border border-slate-200 rounded-xl p-2 max-w-xl">
+                                    <img src={imgUrl} alt={`Worked Example ${eIdx + 1}`} className="max-h-72 w-auto object-contain rounded-lg" />
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                              {(ex.options || []).map((o: any) => {
+                                const isCorr = o.option_key === ex.correct_option_key;
+                                return (
+                                  <div
+                                    key={o.option_id}
+                                    className={`px-3 py-2.5 rounded-xl border flex items-center gap-2 font-semibold text-xs ${
+                                      isCorr ? "bg-emerald-50 border-emerald-400 text-emerald-900" : "bg-slate-50 border-slate-200 text-slate-700"
+                                    }`}
+                                  >
+                                    <span className={`w-6 h-6 rounded-full text-[11px] font-black flex items-center justify-center shrink-0 ${isCorr ? "bg-emerald-600 text-white" : "bg-white border border-slate-300 text-slate-600"}`}>
+                                      {o.option_key}
+                                    </span>
+                                    <span>{o.label_en}</span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                            {ex.explanation_en && (
+                              <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 text-slate-800 space-y-1.5 text-xs">
+                                {readerLangMode !== "ur" && (
+                                  <div><span className="font-bold text-amber-900">Explanation:</span> {ex.explanation_en}</div>
+                                )}
+                                {readerLangMode !== "en" && ex.explanation_ur && (
+                                  <div dir="rtl" className="font-urdu text-lg text-slate-900">{ex.explanation_ur}</div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Independent Mastery Checkpoint */}
+                  {learning.checkpoint && (() => {
+                    const cp = learning.checkpoint;
+                    let cpOpts: { key: string; text: string }[] = [];
+                    try { cpOpts = JSON.parse(cp.options_json || "[]"); } catch {}
+                    return (
+                      <div className="p-5 rounded-2xl bg-violet-50/80 border border-violet-200 shadow-2xs space-y-3 text-sm">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-black uppercase text-violet-900">
+                            Independent Mastery Checkpoint ({cp.unit_code})
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setShowCheckpointAnswer((v) => !v)}
+                            className="px-3 py-1.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white text-xs font-bold cursor-pointer"
+                          >
+                            {showCheckpointAnswer ? "Hide Answer Key" : "Reveal Answer Key"}
+                          </button>
+                        </div>
+                        {readerLangMode !== "ur" && <p className="font-semibold text-slate-900">{cp.prompt_en}</p>}
+                        {readerLangMode !== "en" && cp.prompt_ur && <p dir="rtl" className="font-urdu text-lg text-slate-800">{cp.prompt_ur}</p>}
+                        {cp.stimulus_text && (
+                          <pre dir="ltr" className="p-3 rounded-xl bg-white border border-violet-200 font-mono text-slate-900 whitespace-pre-wrap text-xs">
+                            {cp.stimulus_text}
+                          </pre>
+                        )}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                          {cpOpts.map((o) => {
+                            const isCorr = showCheckpointAnswer && o.key === cp.correct_option_key;
+                            return (
+                              <div
+                                key={o.key}
+                                className={`px-3 py-2.5 rounded-xl border flex items-center gap-2 font-semibold text-xs ${
+                                  isCorr ? "bg-emerald-50 border-emerald-400 text-emerald-900" : "bg-white border-violet-200 text-slate-700"
+                                }`}
+                              >
+                                <span className={`w-6 h-6 rounded-full text-[11px] font-black flex items-center justify-center shrink-0 ${isCorr ? "bg-emerald-600 text-white" : "bg-violet-100 text-violet-700"}`}>
+                                  {o.key}
+                                </span>
+                                <span>{o.text}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {showCheckpointAnswer && (
+                          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-slate-800 space-y-1.5 text-xs">
+                            {readerLangMode !== "ur" && <div><span className="font-bold text-emerald-900">Answer ({cp.correct_option_key}):</span> {cp.explanation_en}</div>}
+                            {readerLangMode !== "en" && cp.explanation_ur && <div dir="rtl" className="font-urdu text-lg text-emerald-950">{cp.explanation_ur}</div>}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
               </div>
             </div>
           </div>

@@ -34,6 +34,28 @@ export interface QuestionLiveExamPreviewModalProps {
   onClose: () => void;
 }
 
+function ExamCountdownBadge() {
+  const [timerSeconds, setTimerSeconds] = useState<number>(44 * 60 + 25);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setTimerSeconds((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const m = Math.floor(timerSeconds / 60);
+  const s = timerSeconds % 60;
+  const formatted = `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+
+  return (
+    <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700 font-mono text-xs font-bold text-amber-300 shadow-inner">
+      <Clock className="w-3.5 h-3.5 text-amber-400" />
+      <span>Time Left: {formatted}</span>
+    </div>
+  );
+}
+
 export function QuestionLiveExamPreviewModal({
   question,
   courses = [],
@@ -43,7 +65,6 @@ export function QuestionLiveExamPreviewModal({
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [showSolutionKey, setShowSolutionKey] = useState<boolean>(true);
   const [isFlagged, setIsFlagged] = useState<boolean>(false);
-  const [timerSeconds, setTimerSeconds] = useState<number>(44 * 60 + 25);
   const [lightboxFigure, setLightboxFigure] = useState<{ url: string; title: string; subtitle?: string } | null>(null);
   const [showUrduStatement, setShowUrduStatement] = useState<boolean>(true);
 
@@ -112,20 +133,6 @@ export function QuestionLiveExamPreviewModal({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [onClose]);
 
-  // Simulated exam timer countdown
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setTimerSeconds((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const formatTimer = (sec: number) => {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
-    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
-  };
-
   // Determine non-verbal layout (mutually exclusive: Analogy / Matrix take priority over Sequence)
   const isAnalogy = subType === "analogy" || subType.includes("analogy");
   const isMatrix = subType === "matrix" || subType.includes("matrix");
@@ -145,7 +152,7 @@ export function QuestionLiveExamPreviewModal({
       : problemImages.length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/75 backdrop-blur-md animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/80">
       <div className="relative w-full max-w-5xl max-h-[94vh] flex flex-col bg-slate-50 rounded-3xl shadow-2xl border border-slate-300 overflow-hidden">
         
         {/* ========================================================= */}
@@ -161,8 +168,8 @@ export function QuestionLiveExamPreviewModal({
                 <span className="text-xs font-black tracking-wider uppercase bg-indigo-500/30 text-indigo-200 px-2 py-0.5 rounded border border-indigo-400/30">
                   CBT Candidate Screen
                 </span>
-                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-400">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
                   Live Exam Simulation
                 </span>
               </div>
@@ -173,11 +180,8 @@ export function QuestionLiveExamPreviewModal({
           </div>
 
           <div className="flex items-center gap-3 flex-wrap">
-            {/* Exam Countdown Timer */}
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700 font-mono text-xs font-bold text-amber-300 shadow-inner">
-              <Clock className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
-              <span>Time Left: {formatTimer(timerSeconds)}</span>
-            </div>
+            {/* Exam Countdown Timer (isolated so 1s ticks don't re-render modal body) */}
+            <ExamCountdownBadge />
 
             {/* Marks Badge */}
             <div className="px-2.5 py-1 rounded-xl bg-indigo-900/60 border border-indigo-700/60 text-xs font-bold text-indigo-200">
@@ -267,7 +271,7 @@ export function QuestionLiveExamPreviewModal({
         {/* ========================================================= */}
         {/* 3. MAIN CANDIDATE EXAM BODY AREA                          */}
         {/* ========================================================= */}
-        <div className="flex-1 overflow-y-auto p-5 sm:p-7 space-y-6">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-7 space-y-6">
           
           {/* Question Statement Card */}
           <div className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-3">
@@ -323,13 +327,47 @@ export function QuestionLiveExamPreviewModal({
                 } catch {}
               }
             }
-            return verbalDiag ? (
-              <div className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200 shadow-xs flex justify-center">
-                <div className="w-full max-w-xl">
-                  <DiagramSvgPreview width={verbalDiag.width} height={verbalDiag.height} nodes={verbalDiag.nodes} />
-                </div>
+            if (!verbalDiag && !problemImages.length) return null;
+            return (
+              <div className="p-5 sm:p-6 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-4">
+                {verbalDiag && (
+                  <div className="flex justify-center">
+                    <div className="w-full max-w-xl">
+                      <DiagramSvgPreview width={verbalDiag.width} height={verbalDiag.height} nodes={verbalDiag.nodes} />
+                    </div>
+                  </div>
+                )}
+                {problemImages.length > 0 && (
+                  <div className="flex flex-wrap items-center justify-center gap-4">
+                    {problemImages.map((imgUrl, idx) => (
+                      <div
+                        key={`${imgUrl}-${idx}`}
+                        onClick={() => setLightboxFigure({ url: imgUrl, title: `Diagram Figure ${idx + 1}`, subtitle: `#QB-${question?.id || ""}` })}
+                        className="relative group w-full max-w-3xl bg-slate-50/70 rounded-2xl border-2 border-slate-200 hover:border-indigo-400 flex items-center justify-center p-3 shadow-xs cursor-zoom-in transition"
+                        title="Click to view enlarged figure"
+                      >
+                        <img
+                          src={imgUrl}
+                          alt={`Diagram Figure ${idx + 1}`}
+                          className="max-h-96 w-auto object-contain rounded-xl"
+                        />
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setLightboxFigure({ url: imgUrl, title: `Diagram Figure ${idx + 1}`, subtitle: `#QB-${question?.id || ""}` });
+                          }}
+                          className="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-slate-900/80 hover:bg-slate-900 text-white text-xs font-bold flex items-center gap-1 shadow-xs transition cursor-pointer"
+                        >
+                          <ZoomIn className="w-3.5 h-3.5" />
+                          <span>View</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            ) : null;
+            );
           })()}
 
           {/* ======================================================= */}

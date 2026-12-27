@@ -680,6 +680,7 @@ export default function QuestionBankManager({
       "Clue 2: 'Daughter of the boy himself' = His own daughter"
     ] as string[],
     vr_question_prompt: "Who is the girl in the photograph to the boy?",
+    vr_problem_images: [] as string[],
 
     vr_options: [
       { id: "1", label: "A", text: "School (اسکول)" },
@@ -1225,6 +1226,7 @@ export default function QuestionBankManager({
       vr_premise: vrPremise,
       vr_clues: vrClues,
       vr_question_prompt: vrQuestionPrompt,
+      vr_problem_images: [],
       vr_options: vrOpts,
       vr_correct: vrCorrect,
     });
@@ -1385,6 +1387,7 @@ export default function QuestionBankManager({
       vr_premise: parsedOpts?.premise || "",
       vr_clues: Array.isArray(parsedOpts?.clues) ? parsedOpts.clues : [],
       vr_question_prompt: parsedOpts?.question_prompt || "",
+      vr_problem_images: Array.isArray(parsedOpts?.problem_images) ? parsedOpts.problem_images : [],
       vr_options: Array.isArray(parsedOpts?.options) && parsedOpts.options.length > 0 ? parsedOpts.options : [
         { id: "1", label: "A", text: "Option A" },
         { id: "2", label: "B", text: "Option B" },
@@ -1804,6 +1807,7 @@ export default function QuestionBankManager({
           premise: formData.vr_premise,
           clues: formData.vr_clues,
           question_prompt: formData.vr_question_prompt,
+          ...(formData.vr_problem_images.length > 0 ? { problem_images: formData.vr_problem_images } : {}),
           target_placeholder: "?",
           options: formData.vr_options
         });
@@ -2368,6 +2372,23 @@ export default function QuestionBankManager({
           {verbalDiagram && (
             <div className="max-w-lg">
               <DiagramSvgPreview width={verbalDiagram.width} height={verbalDiagram.height} nodes={verbalDiagram.nodes} />
+            </div>
+          )}
+          {Array.isArray(optData.problem_images) && optData.problem_images.length > 0 && (
+            <div className="flex flex-wrap gap-3">
+              {optData.problem_images.map((imgUrl: string, idx: number) => (
+                <div
+                  key={idx}
+                  onClick={() => setLightboxFigure({ url: imgUrl, title: `Diagram ${idx + 1}`, subtitle: `#QB-${q.id}` })}
+                  className="bg-white border border-teal-200 rounded-xl p-2 shadow-2xs cursor-zoom-in hover:border-teal-400 transition max-w-2xl"
+                >
+                  <img
+                    src={imgUrl}
+                    alt={`Diagram ${idx + 1}`}
+                    className="max-h-72 w-auto object-contain rounded-lg"
+                  />
+                </div>
+              ))}
             </div>
           )}
           {hasVisualStimulus && (
@@ -6071,6 +6092,87 @@ export default function QuestionBankManager({
                       })()}
                     </div>
                   )}
+
+                  {/* ======================================================== */}
+                  {/* PROBLEM DIAGRAM IMAGES (Optional — Diagrammatic Puzzles) */}
+                  {/* ======================================================== */}
+                  <div className="space-y-2.5 bg-white p-3.5 rounded-xl border border-teal-200">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="text-xs font-bold text-slate-700 uppercase tracking-wide block">
+                          Problem Diagram / Figure (Optional)
+                        </span>
+                        <span className="text-[10px] text-slate-500">
+                          Upload PNG, JPG, WEBP, or SVG diagram images for this verbal/diagrammatic question
+                        </span>
+                      </div>
+                      <label className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer transition inline-flex items-center gap-1.5 shadow-2xs">
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Upload Diagram Image</span>
+                        <input
+                          type="file"
+                          accept=".png,.jpg,.jpeg,.webp,.svg"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = "";
+                            if (!file) return;
+                            try {
+                              const fd = new FormData();
+                              fd.append("file", file);
+                              fd.append("category", "diagrammatic");
+                              fd.append("tags", `verbal_reasoning, ${formData.vr_sub_type || "diagrammatic_puzzle"}`);
+                              const res = await fetch("/api/admin/shapes/upload", { method: "POST", body: fd });
+                              const data = (await res.json()) as any;
+                              if (!res.ok || !data?.shape?.file_url) {
+                                alert(data?.error || "Failed to upload diagram image");
+                                return;
+                              }
+                              setFormData((prev) => ({
+                                ...prev,
+                                vr_problem_images: [...prev.vr_problem_images, data.shape.file_url],
+                              }));
+                            } catch (err: any) {
+                              alert(err?.message || "Failed to upload diagram image");
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
+
+                    {formData.vr_problem_images.length > 0 && (
+                      <div className="flex flex-wrap gap-3 pt-1">
+                        {formData.vr_problem_images.map((imgUrl, imgIdx) => (
+                          <div
+                            key={`${imgUrl}-${imgIdx}`}
+                            className="relative group bg-slate-50 border border-teal-200 rounded-xl p-2 flex flex-col items-center gap-1.5 max-w-xs"
+                          >
+                            <img
+                              src={imgUrl}
+                              alt={`Diagram ${imgIdx + 1}`}
+                              onClick={() => setLightboxFigure({ url: imgUrl, title: `Diagram ${imgIdx + 1}` })}
+                              className="max-h-44 w-auto object-contain rounded-lg cursor-zoom-in"
+                            />
+                            <div className="w-full flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                              <span className="truncate font-mono">{imgUrl}</span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    vr_problem_images: prev.vr_problem_images.filter((_, idx) => idx !== imgIdx),
+                                  }))
+                                }
+                                className="px-2 py-0.5 rounded bg-red-50 hover:bg-red-100 text-red-600 font-bold cursor-pointer shrink-0"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
 
                   {/* ======================================================== */}
                   {/* CANDIDATE CHOICES: For Analogy, Series, Coding, Logic     */}
