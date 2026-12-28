@@ -1737,28 +1737,47 @@ export default function SubjectsManager({
                               )}
                             </div>
                             {exImgs.length > 0 && (
-                              <div className="flex flex-wrap gap-3">
+                              <div className="flex flex-wrap items-center gap-3">
                                 {exImgs.map((imgUrl, idx) => (
-                                  <div key={idx} className="bg-slate-50 border border-slate-200 rounded-xl p-2 max-w-xl">
-                                    <img src={imgUrl} alt={`Worked Example ${eIdx + 1}`} className="max-h-72 w-auto object-contain rounded-lg" />
-                                  </div>
+                                  <React.Fragment key={idx}>
+                                    {typeof exPayload?.target_slot === "number" && exPayload.target_slot === idx && (
+                                      <div className="w-24 h-24 rounded-xl border-2 border-dashed border-indigo-400 bg-indigo-50/70 flex items-center justify-center text-2xl font-black text-indigo-600">
+                                        ?
+                                      </div>
+                                    )}
+                                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-2 max-w-xl">
+                                      <img src={imgUrl} alt={`Worked Example ${eIdx + 1}`} className="max-h-72 w-auto object-contain rounded-lg" />
+                                    </div>
+                                  </React.Fragment>
                                 ))}
+                                {typeof exPayload?.target_slot === "number" && exPayload.target_slot >= exImgs.length && (
+                                  <div className="w-24 h-24 rounded-xl border-2 border-dashed border-indigo-400 bg-indigo-50/70 flex items-center justify-center text-2xl font-black text-indigo-600">
+                                    ?
+                                  </div>
+                                )}
                               </div>
                             )}
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
                               {(ex.options || []).map((o: any) => {
                                 const isCorr = o.option_key === ex.correct_option_key;
+                                let optVal: any = {};
+                                try { optVal = JSON.parse(o.value_json || "{}"); } catch {}
+                                const optImg = optVal?.image_url || "";
                                 return (
                                   <div
                                     key={o.option_id}
-                                    className={`px-3 py-2.5 rounded-xl border flex items-center gap-2 font-semibold text-xs ${
+                                    className={`px-3 py-2.5 rounded-xl border flex ${optImg ? "flex-col items-center justify-center text-center" : "items-center"} gap-2 font-semibold text-xs ${
                                       isCorr ? "bg-emerald-50 border-emerald-400 text-emerald-900" : "bg-slate-50 border-slate-200 text-slate-700"
                                     }`}
                                   >
                                     <span className={`w-6 h-6 rounded-full text-[11px] font-black flex items-center justify-center shrink-0 ${isCorr ? "bg-emerald-600 text-white" : "bg-white border border-slate-300 text-slate-600"}`}>
                                       {o.option_key}
                                     </span>
-                                    <span>{o.label_en}</span>
+                                    {optImg ? (
+                                      <img src={optImg} alt={`Option ${o.option_key}`} className="max-h-28 w-auto object-contain rounded" />
+                                    ) : (
+                                      <span>{o.label_en}</span>
+                                    )}
                                   </div>
                                 );
                               })}

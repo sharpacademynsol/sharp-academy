@@ -1945,6 +1945,111 @@ export default function QuestionBankManager({
       );
     }
 
+    if (q.question_type === "multi_select" && Array.isArray(optData)) {
+      let correctIds: string[] = [];
+      try {
+        const parsed = JSON.parse(q.correct_answer || "[]");
+        if (Array.isArray(parsed)) correctIds = parsed.map((v) => String(v));
+      } catch {
+        correctIds = String(q.correct_answer || "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+      }
+      return (
+        <div className="mt-3 space-y-1.5">
+          <div className="text-[11px] font-bold text-purple-700 uppercase tracking-wider">
+            Multi-Select Options (Correct highlighted):
+          </div>
+          <div className={`grid grid-cols-1 sm:grid-cols-2 ${optData.length >= 5 ? "lg:grid-cols-5" : "lg:grid-cols-4"} gap-2 text-xs`}>
+            {optData.map((opt: any) => {
+              const isCorrect = correctIds.includes(String(opt.id));
+              return (
+                <div
+                  key={opt.id}
+                  className={`flex items-start gap-2 p-2.5 rounded-xl border ${isCorrect
+                      ? "bg-emerald-50/70 border-emerald-300 text-emerald-900 font-medium"
+                      : "bg-slate-50 border-slate-200/80 text-slate-700"
+                    }`}
+                >
+                  <span className={`w-6 h-6 rounded-md flex items-center justify-center font-bold text-xs shrink-0 ${isCorrect ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-600"
+                    }`}>
+                    {isCorrect ? "✓" : opt.id}
+                  </span>
+                  <div
+                    className="overflow-x-auto text-sm"
+                    dangerouslySetInnerHTML={{ __html: formatMarkdownPreview(opt.text) }}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    if (q.question_type === "column_mapping" && optData && Array.isArray(optData.left) && Array.isArray(optData.right)) {
+      let mapping: Record<string, string> = {};
+      try {
+        const parsed = JSON.parse(q.correct_answer || "{}");
+        if (parsed && typeof parsed === "object") mapping = parsed;
+      } catch {
+        mapping = {};
+      }
+      const rightById = new Map<string, string>(
+        optData.right.map((r: any) => [String(r.id), String(r.text || "")])
+      );
+      return (
+        <div className="mt-3 bg-indigo-50/50 p-3 rounded-xl border border-indigo-200/80 space-y-1.5 text-xs">
+          <div className="text-[11px] font-bold text-indigo-700 uppercase tracking-wider">
+            Column Matching Pairs:
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5">
+            {optData.left.map((l: any) => {
+              const targetId = mapping[String(l.id)];
+              const targetText = targetId ? rightById.get(String(targetId)) : undefined;
+              return (
+                <div key={l.id} className="flex items-center gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-indigo-100">
+                  <span className="font-bold text-indigo-700 shrink-0">{l.id}:</span>
+                  <span className="text-slate-800 font-medium">{l.text}</span>
+                  <span className="text-indigo-400 font-bold shrink-0">→</span>
+                  <span className="text-emerald-700 font-semibold">
+                    {targetText ? `${targetId}: ${targetText}` : "—"}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    if (q.question_type === "short_answer" || q.question_type === "long_answer") {
+      const modelAns = optData?.model_answer || q.correct_answer;
+      const keywords = Array.isArray(optData?.keywords) ? optData.keywords : [];
+      if (!modelAns && keywords.length === 0) return null;
+      return (
+        <div className="mt-2.5 text-xs bg-rose-50/40 p-2.5 rounded-xl border border-rose-200/70 text-slate-800 space-y-1">
+          {modelAns && (
+            <div>
+              <span className="font-bold text-rose-800">Model Answer: </span>
+              <span dangerouslySetInnerHTML={{ __html: formatMarkdownPreview(String(modelAns)) }} />
+            </div>
+          )}
+          {keywords.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1 pt-0.5">
+              <span className="font-bold text-slate-500 text-[11px]">Keywords:</span>
+              {keywords.map((kw: string, idx: number) => (
+                <span key={idx} className="px-2 py-0.5 rounded-md bg-white border border-rose-200 text-rose-700 font-medium text-[11px]">
+                  {kw}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
     if (q.question_type === "true_false") {
       return (
         <div className="flex gap-2 mt-2">
@@ -4735,7 +4840,7 @@ export default function QuestionBankManager({
                           <div key={fIdx} className="flex items-center gap-2.5 shrink-0">
                             <div className="flex flex-col items-center gap-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200 hover:border-orange-300 transition">
                               <span className="text-[10px] font-black text-slate-500 uppercase">Fig {fIdx + 1}</span>
-                              <div className="w-16 h-16 bg-white rounded-lg border border-slate-200 p-1 flex items-center justify-center shadow-2xs">
+                              <div className="w-28 h-28 sm:w-32 sm:h-32 bg-white rounded-xl border border-slate-200 p-2 flex items-center justify-center shadow-2xs">
                                 {img ? (
                                   <img src={img} alt={`Fig ${fIdx + 1}`} className="max-w-full max-h-full object-contain" />
                                 ) : (
@@ -5152,7 +5257,11 @@ export default function QuestionBankManager({
                                         </button>
                                       )}
                                     </div>
-                                    <div className="w-16 h-16 rounded-lg border border-slate-200 p-1 flex items-center justify-center bg-white shadow-2xs">
+                                    <div className={`rounded-xl border border-slate-200 p-2 flex items-center justify-center bg-white shadow-2xs ${
+                                      formData.nv_problem_images.length === 1
+                                        ? "min-w-[180px] max-w-md h-44 sm:h-52"
+                                        : "w-28 h-28 sm:w-32 sm:h-32"
+                                    }`}>
                                       {img ? (
                                         <img src={img} alt={`Problem Figure ${fIdx + 1}`} className="max-w-full max-h-full object-contain" />
                                       ) : (
@@ -5266,7 +5375,7 @@ export default function QuestionBankManager({
                                 />
                               </div>
 
-                              <div className="relative group w-16 h-16 bg-white rounded-lg border border-slate-200 p-1 flex items-center justify-center shadow-2xs my-0.5">
+                              <div className="relative group w-full min-h-[88px] max-h-36 bg-white rounded-xl border border-slate-200 p-2 flex items-center justify-center shadow-2xs my-0.5">
                                 {opt.image_url ? (
                                   <>
                                     <img

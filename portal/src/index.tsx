@@ -2619,16 +2619,16 @@ app.get('/exam/:examId', async (c) => {
                                   {Array.isArray(ex.problem_sequence) && ex.problem_sequence.length > 0 ? (
                                     <div class="space-y-1">
                                       <div class="text-[10px] font-bold uppercase text-slate-500">Problem Figures:</div>
-                                      <div class="flex flex-wrap items-center gap-2">
+                                      <div class="flex flex-wrap items-center gap-3">
                                         {ex.problem_sequence.map((item: any, pIdx: number) =>
                                           item.kind === "diagram" ? (
                                             <div class="w-full">{renderDiagramSvg(item)}</div>
                                           ) : item.kind === "image" ? (
-                                            <div class="w-16 h-16 rounded-lg border border-slate-200 bg-slate-50 p-1 flex items-center justify-center">
-                                              <img src={item.image_url} alt={item.label || `Example ${pIdx + 1}`} class="max-h-full max-w-full object-contain" />
+                                            <div class="min-w-[112px] max-w-xl rounded-xl border border-slate-200 bg-slate-50 p-2 flex items-center justify-center">
+                                              <img src={item.image_url} alt={item.label || `Example ${pIdx + 1}`} class="max-h-60 w-auto object-contain" />
                                             </div>
                                           ) : (
-                                            <span class={item.text === "?" ? "w-16 h-16 rounded-lg border-2 border-dashed border-amber-400 bg-amber-50 text-amber-600 font-black text-xl flex items-center justify-center" : "px-2 font-black text-xl text-slate-700"}>
+                                            <span class={item.text === "?" ? "w-24 h-24 rounded-xl border-2 border-dashed border-amber-400 bg-amber-50 text-amber-600 font-black text-2xl flex items-center justify-center" : "px-2 font-black text-xl text-slate-700"}>
                                               {item.text}
                                             </span>
                                           )
@@ -2638,10 +2638,10 @@ app.get('/exam/:examId', async (c) => {
                                   ) : Array.isArray(ex.problem_images) && ex.problem_images.length > 0 ? (
                                     <div class="space-y-1">
                                       <div class="text-[10px] font-bold uppercase text-slate-500">Problem Figures:</div>
-                                      <div class="flex flex-wrap gap-2">
+                                      <div class="flex flex-wrap gap-3">
                                         {ex.problem_images.map((img: string, pIdx: number) => (
-                                          <div class="w-16 h-16 rounded-lg border border-slate-200 bg-slate-50 p-1 flex items-center justify-center">
-                                            <img src={img} alt={`Example Problem ${pIdx + 1}`} class="max-h-full max-w-full object-contain" />
+                                          <div class={`rounded-xl border border-slate-200 bg-slate-50 p-2 flex items-center justify-center ${ex.problem_images.length === 1 ? "min-w-[160px] max-w-xl" : "min-w-[112px] max-w-xs"}`}>
+                                            <img src={img} alt={`Example Problem ${pIdx + 1}`} class={`w-auto object-contain ${ex.problem_images.length === 1 ? "max-h-64" : "h-28 sm:h-36"}`} />
                                           </div>
                                         ))}
                                       </div>
@@ -2651,11 +2651,11 @@ app.get('/exam/:examId', async (c) => {
                                     ex.options.some((o: any) => typeof o === "object" && o?.image_url) ? (
                                       <div class="space-y-1">
                                         <div class="text-[10px] font-bold uppercase text-slate-500">Answer Figures:</div>
-                                        <div class="flex flex-wrap gap-2">
+                                        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                                           {ex.options.map((o: any, oIdx: number) => (
-                                            <div class="w-16 rounded-lg border border-slate-200 bg-slate-50 p-1 flex flex-col items-center">
+                                            <div class="rounded-xl border border-slate-200 bg-slate-50 p-2 flex flex-col items-center gap-1.5">
                                               <span class="text-[10px] font-black text-slate-700">{o.label || String.fromCharCode(65 + oIdx)}</span>
-                                              {o.image_url && <img src={o.image_url} alt={o.label || "Opt"} class="h-12 w-12 object-contain" />}
+                                              {o.image_url && <img src={o.image_url} alt={o.label || "Opt"} class="min-h-[72px] max-h-28 w-auto object-contain" />}
                                             </div>
                                           ))}
                                         </div>
@@ -2959,12 +2959,12 @@ app.get('/exam/:examId', async (c) => {
                                   {effectiveSeq.map((item: any, sIdx: number) =>
                                     item.kind === "diagram" ? (
                                       <div class="w-full flex justify-center">{renderDiagramSvg(item)}</div>
-                                    ) : item.kind === "image" ? (
-                                      <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-xl border border-slate-200 bg-white p-2 flex items-center justify-center shadow-xs">
-                                        <img src={item.image_url} alt={item.label || `Figure ${sIdx + 1}`} class="max-h-full max-w-full object-contain" />
+                                      ) : item.kind === "image" ? (
+                                      <div class="min-w-[112px] max-w-xl rounded-xl border border-slate-200 bg-white p-2 flex items-center justify-center shadow-xs">
+                                        <img src={item.image_url} alt={item.label || `Figure ${sIdx + 1}`} class="max-h-64 w-auto object-contain" />
                                       </div>
                                     ) : (
-                                      <span class={item.text === "?" ? "w-20 h-20 sm:w-24 sm:h-24 rounded-xl border-2 border-dashed border-amber-500 bg-amber-100/60 flex items-center justify-center text-2xl font-black text-amber-700" : "px-2 font-black text-2xl text-indigo-700 select-none"}>
+                                      <span class={item.text === "?" ? "w-24 h-28 sm:w-28 sm:h-32 rounded-xl border-2 border-dashed border-amber-500 bg-amber-100/60 flex items-center justify-center text-2xl font-black text-amber-700" : "px-2 font-black text-2xl text-indigo-700 select-none"}>
                                         {item.text}
                                       </span>
                                     )
@@ -4674,15 +4674,18 @@ app.get('/portal/lms/course/:courseId', async (c) => {
   `).bind(courseId).all();
 
   const { results: allLessons } = await db.prepare(`
-    SELECT l.*, m.id as module_id
+    SELECT l.*, m.id as module_id, vg.title_en as dg_title_en, vg.title_ur as dg_title_ur
     FROM lessons l
     JOIN course_modules m ON l.module_id = m.id
-    WHERE m.course_id = ?
-    ORDER BY m.sort_order ASC, l.sort_order ASC
+    LEFT JOIN vl_direction_groups vg ON l.direction_group_code = vg.direction_group_code
+    WHERE m.course_id = ? AND COALESCE(l.is_published, 1) = 1
+    ORDER BY m.sort_order ASC, l.sort_order ASC, l.id ASC
   `).bind(courseId).all();
 
   const allowedLessonIds = new Set(
-    (allLessons || []).slice(0, trialLessonsLimit).map((l: any) => String(l.id))
+    (allLessons || [])
+      .filter((l: any, idx: number) => idx < trialLessonsLimit || Number(l.is_preview_allowed) === 1)
+      .map((l: any) => String(l.id))
   );
 
   // 3. Current active lesson (if trial mode, only allow up to trialLessonsLimit)
@@ -5036,8 +5039,37 @@ app.get('/portal/lms/course/:courseId', async (c) => {
             </div>
           ) : currentLesson ? (
             <div>
-              {/* Media Player Box */}
-              {currentLesson.lesson_type === 'video' ? (
+              {/* Media Player / Interactive Syllabus Box */}
+              {currentLesson.direction_group_code ? (
+                <div class="bg-gradient-to-br from-teal-900 via-slate-900 to-indigo-950 text-white p-8 rounded-2xl border border-teal-700/50 shadow-xl space-y-4">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="px-2.5 py-1 rounded-full bg-teal-500/20 text-teal-300 border border-teal-400/30 text-[10px] font-black uppercase tracking-wider">
+                      Interactive Syllabus Lesson
+                    </span>
+                    <span class="text-xs font-mono text-teal-200">
+                      {currentLesson.practice_question_count || 10} Practice Qs • {currentLesson.mastery_threshold_pct || 70}% Mastery Target
+                    </span>
+                  </div>
+                  <div>
+                    <h3 class="text-xl sm:text-2xl font-black font-heading">{currentLesson.dg_title_en || currentLesson.title}</h3>
+                    {currentLesson.dg_title_ur && (
+                      <p dir="rtl" class="font-urdu text-xl text-teal-200 mt-1">{currentLesson.dg_title_ur}</p>
+                    )}
+                  </div>
+                  <p class="text-xs text-slate-300 leading-relaxed max-w-2xl">
+                    Study the bilingual concept notes &amp; rules, walk through the guided worked examples, and complete the live question-bank drill for this lesson.
+                  </p>
+                  <div class="pt-1">
+                    <a
+                      href={`/portal/lms/course/${courseId}/verbal/${currentLesson.direction_group_code}`}
+                      class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-black text-xs transition shadow-md"
+                    >
+                      <span>Open Interactive Notes, Examples &amp; Practice</span>
+                      <span>&rarr;</span>
+                    </a>
+                  </div>
+                </div>
+              ) : currentLesson.lesson_type === 'video' ? (
                 <div class="bg-black rounded-2xl overflow-hidden aspect-video shadow-2xl relative border border-slate-800">
                   <iframe
                     src={currentLesson.video_url || "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ"}
@@ -5132,19 +5164,33 @@ app.get('/portal/lms/course/:courseId', async (c) => {
                     <div class="mt-2 space-y-1">
                       {moduleLessons.map((l: any) => {
                         const isCurrent = String(l.id) === String(currentLesson?.id);
+                        const isLocked = isTrialMode && !allowedLessonIds.has(String(l.id));
                         return (
                           <a
                             href={`/portal/lms/course/${courseId}?lesson=${l.id}`}
                             class={`block p-2.5 rounded-xl text-xs font-semibold transition ${isCurrent
                               ? "bg-blue-600 text-white shadow-sm"
-                              : "text-slate-700 hover:bg-slate-100"
+                              : isLocked
+                                ? "text-slate-400 hover:bg-slate-50"
+                                : "text-slate-700 hover:bg-slate-100"
                               }`}
                           >
-                            <div class="flex items-center justify-between">
-                              <span>{l.sort_order}. {l.title}</span>
-                              <span class={`text-[10px] font-mono ${isCurrent ? "text-blue-200" : "text-slate-400"}`}>
-                                {l.duration_minutes}m
-                              </span>
+                            <div class="flex items-center justify-between gap-2">
+                              <span class="truncate">{l.sort_order}. {l.title}</span>
+                              <div class="flex items-center gap-1.5 shrink-0">
+                                {l.direction_group_code && (
+                                  <span class={`text-[9px] font-black px-1.5 py-0.5 rounded ${isCurrent ? "bg-blue-500 text-white" : "bg-teal-50 text-teal-700 border border-teal-200"}`}>
+                                    Interactive
+                                  </span>
+                                )}
+                                {isLocked ? (
+                                  <span class="text-[10px]">🔒</span>
+                                ) : (
+                                  <span class={`text-[10px] font-mono ${isCurrent ? "text-blue-200" : "text-slate-400"}`}>
+                                    {l.duration_minutes}m
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </a>
                         );

@@ -92,8 +92,13 @@ export default function WorkedExampleCard({
       )}
 
       {/* Visual Problem Sequence (if any) */}
-      {(problemSequence.length > 0 || problemImages.length > 0) && (
-        <div className="flex flex-wrap items-center gap-2 py-1">
+      {(problemSequence.length > 0 || problemImages.length > 0) && (() => {
+        const imgCount = problemSequence.length > 0
+          ? problemSequence.filter((i: any) => i.kind === "image").length
+          : problemImages.length;
+        const isSingleImg = imgCount === 1;
+        return (
+        <div className="flex flex-wrap items-center gap-3 py-1">
           {problemSequence.length > 0
             ? problemSequence.map((item: any, idx: number) =>
                 item.kind === "diagram" ? (
@@ -103,17 +108,23 @@ export default function WorkedExampleCard({
                 ) : item.kind === "image" ? (
                   <div
                     key={item.id || idx}
-                    className="w-16 h-16 bg-white rounded-xl border border-slate-200 flex items-center justify-center p-1.5 shadow-2xs shrink-0"
+                    className={`bg-white rounded-2xl border border-slate-200 flex items-center justify-center p-2.5 shadow-2xs shrink-0 ${
+                      isSingleImg ? "min-w-[160px] max-w-2xl" : "min-w-[96px] max-w-xs"
+                    }`}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={item.image_url} alt={item.label || `Fig ${idx + 1}`} className="max-w-full max-h-full object-contain" />
+                    <img
+                      src={item.image_url}
+                      alt={item.label || `Fig ${idx + 1}`}
+                      className={`w-auto object-contain ${isSingleImg ? "max-h-72" : "h-28 sm:h-36"}`}
+                    />
                   </div>
                 ) : (
                   <span
                     key={item.id || idx}
-                    className={`rounded-xl shrink-0 ${
+                    className={`rounded-2xl shrink-0 ${
                       item.text === "?"
-                        ? "w-16 h-16 bg-amber-50 border-2 border-dashed border-amber-400 text-amber-600 text-xl font-black flex items-center justify-center"
+                        ? "w-24 h-28 sm:w-28 sm:h-36 bg-amber-50 border-2 border-dashed border-amber-400 text-amber-600 text-2xl font-black flex items-center justify-center"
                         : item.text.length <= 3 && !item.text.includes("\n")
                         ? "px-2 py-1 text-xl font-black text-slate-700"
                         : "w-full font-mono text-xs sm:text-sm font-semibold text-slate-800 bg-slate-50 border border-slate-200 px-4 py-3 whitespace-pre overflow-x-auto text-left"
@@ -126,14 +137,21 @@ export default function WorkedExampleCard({
             : problemImages.map((img, idx) => (
                 <div
                   key={idx}
-                  className="w-16 h-16 bg-white rounded-xl border border-slate-200 flex items-center justify-center p-1.5 shadow-2xs shrink-0"
+                  className={`bg-white rounded-2xl border border-slate-200 flex items-center justify-center p-2.5 shadow-2xs shrink-0 ${
+                    isSingleImg ? "min-w-[160px] max-w-2xl" : "min-w-[96px] max-w-xs"
+                  }`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={img} alt={`Figure ${idx + 1}`} className="max-w-full max-h-full object-contain" />
+                  <img
+                    src={img}
+                    alt={`Figure ${idx + 1}`}
+                    className={`w-auto object-contain ${isSingleImg ? "max-h-72" : "h-28 sm:h-36"}`}
+                  />
                 </div>
               ))}
         </div>
-      )}
+        );
+      })()}
 
       {/* Structured Options Grid (A, B, C, D...) with Correct Highlighted */}
       {normalizedOptions.length > 0 && (
@@ -172,7 +190,7 @@ export default function WorkedExampleCard({
                   </span>
                   {opt.image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={opt.image_url} alt={opt.label} className="w-16 h-16 object-contain" />
+                    <img src={opt.image_url} alt={opt.label} className="min-h-[84px] max-h-36 w-full object-contain" />
                   ) : (
                     <span className="truncate">{opt.text}</span>
                   )}

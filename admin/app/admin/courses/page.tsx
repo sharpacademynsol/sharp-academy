@@ -1,6 +1,7 @@
 import { query, execute } from "@/lib/db";
 import { revalidatePath } from "next/cache";
-import { PlusCircle, Trash2, CheckCircle2, XCircle } from "lucide-react";
+import { PlusCircle, Trash2, CheckCircle2, XCircle, BookOpen } from "lucide-react";
+import Link from "next/link";
 import CourseTrialButton from "./CourseTrialButton";
 import SubjectMultiSelect from "./SubjectMultiSelect";
 
@@ -250,7 +251,7 @@ export default async function CoursesPage() {
                 <td className="p-4">
                   <strong className="text-slate-900 block text-sm">{c.title}</strong>
                   <span className="text-slate-400 text-[11px]">{c.duration_weeks} Weeks • {c.level || 'All Levels'}</span>
-                  <div>
+                  <div className="flex flex-wrap items-center gap-2 mt-1">
                     <CourseTrialButton
                       courseId={Number(c.id)}
                       courseCode={c.code}
@@ -261,6 +262,13 @@ export default async function CoursesPage() {
                       trialChaptersLimit={Number(c.trial_chapters_limit ?? 1)}
                       trialTopicsLimit={Number(c.trial_topics_limit ?? 2)}
                     />
+                    <Link
+                      href={`/admin/courses/${c.id}/syllabus`}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white border border-indigo-200 text-[11px] font-bold transition mt-1"
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span>Manage Syllabus &amp; Lessons</span>
+                    </Link>
                   </div>
                   {/* Assigned Subjects (Symmetrical Hierarchy Chips) */}
                   <div className="flex flex-wrap items-center gap-1 mt-1.5">

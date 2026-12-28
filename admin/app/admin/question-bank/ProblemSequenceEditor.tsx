@@ -401,7 +401,7 @@ export default function ProblemSequenceEditor({
                   </button>
                 </div>
               ) : item.kind === "image" ? (
-                <div className="w-14 h-14 flex items-center justify-center p-1">
+                <div className="min-w-[100px] max-w-xs h-28 sm:h-36 flex items-center justify-center p-2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={item.image_url}

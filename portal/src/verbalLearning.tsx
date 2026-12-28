@@ -128,7 +128,7 @@ export function registerVerbalLearningRoutes(app: Hono<any>) {
       (examples || []).map(async (ex: any) => {
         const { results: opts } = await db
           .prepare(
-            `SELECT option_id, option_key, label_en, label_ur
+            `SELECT option_id, option_key, label_en, label_ur, value_json
              FROM vl_example_options
              WHERE example_id = ?
              ORDER BY sort_order ASC`
@@ -145,7 +145,7 @@ export function registerVerbalLearningRoutes(app: Hono<any>) {
       .prepare(
         `SELECT id, topic, difficulty, marks, question_text, question_text_ur, options_json
          FROM question_bank
-         WHERE question_type = 'verbal_reasoning'
+         WHERE question_type IN ('verbal_reasoning', 'non_verbal')
            AND json_extract(options_json, '$.group_code') = ?
          ORDER BY RANDOM()
          LIMIT ?`
@@ -162,13 +162,18 @@ export function registerVerbalLearningRoutes(app: Hono<any>) {
       const cleanOptions = rawOpts.map((o: any, oIdx: number) => ({
         option_key: String(o?.label || String.fromCharCode(65 + oIdx)).toUpperCase(),
         text: typeof o === 'string' ? o : String(o?.text ?? o?.label ?? ''),
+        image_url: typeof o === 'object' && o?.image_url ? String(o.image_url) : '',
       }));
+      const problemImages = Array.isArray(parsed.problem_images) ? parsed.problem_images : [];
+      const targetSlot = typeof parsed.target_slot === 'number' ? parsed.target_slot : undefined;
       return {
         id: row.id,
         difficulty: row.difficulty || 'medium',
         marks: row.marks || 10,
         question_text: row.question_text || '',
         question_text_ur: row.question_text_ur || '',
+        problem_images: problemImages,
+        target_slot: targetSlot,
         options: cleanOptions,
       };
     });
@@ -391,7 +396,11 @@ export function registerVerbalLearningRoutes(app: Hono<any>) {
               </div>
 
               <div class="space-y-4">
-                {examplesWithOptions.map((ex: any, exIdx: number) => (
+                {examplesWithOptions.map((ex: any, exIdx: number) => {
+                  let exPayload: any = {};
+                  try { exPayload = JSON.parse(ex.payload_json || '{}'); } catch {}
+                  const exImgs: string[] = Array.isArray(exPayload?.problem_images) ? exPayload.problem_images : [];
+                  return (
                   <div
                     class="p-4 rounded-2xl bg-slate-50/70 border border-slate-200 space-y-3"
                     data-example-card={ex.example_id}
@@ -419,21 +428,53 @@ export function registerVerbalLearningRoutes(app: Hono<any>) {
                       )}
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {ex.options.map((opt: any) => (
-                        <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 cursor-pointer text-xs font-semibold">
-                          <input
-                            type="radio"
-                            name={`ex_${ex.example_id}`}
-                            value={opt.option_key}
-                            class="w-4 h-4 text-indigo-600"
-                          />
-                          <span dir="ltr" class="w-6 h-6 rounded-full bg-slate-100 text-slate-700 font-black flex items-center justify-center shrink-0">
-                            {opt.option_key}
-                          </span>
-                          <span dir="ltr" class="text-slate-800">{opt.label_en}</span>
+                    {exImgs.length > 0 && (
+                      <div class="flex flex-wrap items-center gap-3">
+                        {exImgs.map((imgUrl, idx) => (
+                          <>
+                            {typeof exPayload?.target_slot === 'number' && exPayload.target_slot === idx && (
+                              <div class="w-20 h-20 rounded-xl border-2 border-dashed border-indigo-400 bg-indigo-50/70 flex items-center justify-center text-2xl font-black text-indigo-600">
+                                ?
+                              </div>
+                            )}
+                            <div class="bg-white border border-slate-200 rounded-xl p-2 max-w-xl">
+                              <img src={imgUrl} alt={`Example ${exIdx + 1}`} class="max-h-64 w-auto object-contain rounded-lg" />
+                            </div>
+                          </>
+                        ))}
+                        {typeof exPayload?.target_slot === 'number' && exPayload.target_slot >= exImgs.length && (
+                          <div class="w-20 h-20 rounded-xl border-2 border-dashed border-indigo-400 bg-indigo-50/70 flex items-center justify-center text-2xl font-black text-indigo-600">
+                            ?
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div class={`grid gap-2 ${ex.options.some((o: any) => { try { return Boolean(JSON.parse(o.value_json || '{}')?.image_url); } catch { return false; } }) ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-1 sm:grid-cols-2'}`}>
+                      {ex.options.map((opt: any) => {
+                        let optVal: any = {};
+                        try { optVal = JSON.parse(opt.value_json || '{}'); } catch {}
+                        const optImg = optVal?.image_url || '';
+                        return (
+                        <label class={`flex ${optImg ? 'flex-col items-center justify-center text-center' : 'items-center'} gap-2 p-2.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 cursor-pointer text-xs font-semibold`}>
+                          <div class="flex items-center gap-2">
+                            <input
+                              type="radio"
+                              name={`ex_${ex.example_id}`}
+                              value={opt.option_key}
+                              class="w-4 h-4 text-indigo-600"
+                            />
+                            <span dir="ltr" class="w-6 h-6 rounded-full bg-slate-100 text-slate-700 font-black flex items-center justify-center shrink-0">
+                              {opt.option_key}
+                            </span>
+                          </div>
+                          {optImg ? (
+                            <img src={optImg} alt={`Option ${opt.option_key}`} class="max-h-24 w-auto object-contain rounded" />
+                          ) : (
+                            <span dir="ltr" class="text-slate-800">{opt.label_en}</span>
+                          )}
                         </label>
-                      ))}
+                      ); })}
                     </div>
 
                     <div class="flex items-center justify-between gap-2">
@@ -451,7 +492,7 @@ export function registerVerbalLearningRoutes(app: Hono<any>) {
                       class="hidden p-3 rounded-xl border text-xs space-y-1.5"
                     />
                   </div>
-                ))}
+                ); })}
               </div>
             </section>
 
@@ -512,19 +553,47 @@ export function registerVerbalLearningRoutes(app: Hono<any>) {
                         )}
                       </div>
 
-                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {Array.isArray(pq.problem_images) && pq.problem_images.length > 0 && (
+                        <div class="flex flex-wrap items-center gap-3">
+                          {pq.problem_images.map((imgUrl: string, idx: number) => (
+                            <>
+                              {typeof pq.target_slot === 'number' && pq.target_slot === idx && (
+                                <div class="w-24 h-28 rounded-xl border-2 border-dashed border-emerald-400 bg-emerald-50/70 flex items-center justify-center text-2xl font-black text-emerald-700">
+                                  ?
+                                </div>
+                              )}
+                              <div class={`bg-white border border-slate-200 rounded-xl p-2 flex items-center justify-center ${pq.problem_images.length === 1 ? 'min-w-[160px] max-w-2xl' : 'min-w-[100px] max-w-xs'}`}>
+                                <img src={imgUrl} alt={`Question ${qIdx + 1} Fig ${idx + 1}`} class={`w-auto object-contain rounded-lg ${pq.problem_images.length === 1 ? 'max-h-72' : 'h-28 sm:h-36'}`} />
+                              </div>
+                            </>
+                          ))}
+                          {typeof pq.target_slot === 'number' && pq.target_slot >= pq.problem_images.length && (
+                            <div class="w-24 h-28 rounded-xl border-2 border-dashed border-emerald-400 bg-emerald-50/70 flex items-center justify-center text-2xl font-black text-emerald-700">
+                              ?
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <div class={`grid gap-2 ${pq.options.some((o: any) => Boolean(o.image_url)) ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-1 sm:grid-cols-2'}`}>
                         {pq.options.map((opt: any) => (
-                          <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-white border border-slate-200 hover:border-emerald-300 cursor-pointer text-xs font-semibold">
-                            <input
-                              type="radio"
-                              name={`pq_${pq.id}`}
-                              value={opt.option_key}
-                              class="w-4 h-4 text-emerald-600"
-                            />
-                            <span dir="ltr" class="w-6 h-6 rounded-full bg-slate-100 text-slate-700 font-black flex items-center justify-center shrink-0">
-                              {opt.option_key}
-                            </span>
-                            <span dir="ltr" class="text-slate-800">{opt.text}</span>
+                          <label class={`flex ${opt.image_url ? 'flex-col items-center justify-center text-center' : 'items-center'} gap-2 p-2.5 rounded-xl bg-white border border-slate-200 hover:border-emerald-300 cursor-pointer text-xs font-semibold`}>
+                            <div class="flex items-center gap-2">
+                              <input
+                                type="radio"
+                                name={`pq_${pq.id}`}
+                                value={opt.option_key}
+                                class="w-4 h-4 text-emerald-600"
+                              />
+                              <span dir="ltr" class="w-6 h-6 rounded-full bg-slate-100 text-slate-700 font-black flex items-center justify-center shrink-0">
+                                {opt.option_key}
+                              </span>
+                            </div>
+                            {opt.image_url ? (
+                              <img src={opt.image_url} alt={`Option ${opt.option_key}`} class="min-h-[72px] max-h-28 w-auto object-contain rounded" />
+                            ) : (
+                              <span dir="ltr" class="text-slate-800">{opt.text}</span>
+                            )}
                           </label>
                         ))}
                       </div>
