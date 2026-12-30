@@ -10,6 +10,7 @@ export default async function SubjectsPage() {
     topicsRaw,
     subjCountsRaw,
     chapCountsRaw,
+    topicCountsRaw,
     intelCountsRaw,
   ] = await Promise.all([
     query(`
@@ -40,6 +41,12 @@ export default async function SubjectsPage() {
       GROUP BY chapter_id
     `),
     query(`
+      SELECT chapter_id, LOWER(TRIM(topic)) as topic_key, COUNT(*) as cnt
+      FROM question_bank
+      WHERE chapter_id IS NOT NULL AND topic IS NOT NULL AND TRIM(topic) != ''
+      GROUP BY chapter_id, LOWER(TRIM(topic))
+    `),
+    query(`
       SELECT
         question_type,
         json_extract(options_json, '$.sub_type') as sub_type,
@@ -56,6 +63,11 @@ export default async function SubjectsPage() {
 
   const chapCountMap = new Map<number, number>();
   (chapCountsRaw || []).forEach((r: any) => chapCountMap.set(Number(r.chapter_id), Number(r.cnt)));
+
+  const topicCountMap = new Map<string, number>();
+  (topicCountsRaw || []).forEach((r: any) => {
+    topicCountMap.set(`${Number(r.chapter_id)}:${String(r.topic_key || "")}`, Number(r.cnt));
+  });
 
   const typeCountMap = new Map<string, number>();
   const subtypeCountMap = new Map<string, number>();
@@ -166,7 +178,7 @@ export default async function SubjectsPage() {
     const qCount =
       qt && t.direction_group_code
         ? groupCountMap.get(`${qt}:${t.direction_group_code}`) || 0
-        : 0;
+        : topicCountMap.get(`${cid}:${String(t.title || "").trim().toLowerCase()}`) || 0;
     if (!topicsByChapter.has(cid)) topicsByChapter.set(cid, []);
     topicsByChapter.get(cid)!.push({
       ...t,

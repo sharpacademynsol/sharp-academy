@@ -19,29 +19,35 @@ export async function GET(req: NextRequest) {
 
     const conditions: string[] = [];
     const params: any[] = [];
+    const typeCountConditions: string[] = [];
+    const typeCountParams: any[] = [];
+
+    const addCondition = (clause: string, ...vals: any[]) => {
+      conditions.push(clause);
+      params.push(...vals);
+      typeCountConditions.push(clause);
+      typeCountParams.push(...vals);
+    };
 
     if (bankMode === "academic") {
-      conditions.push("qb.question_type NOT IN ('verbal_reasoning', 'non_verbal')");
+      addCondition("qb.question_type NOT IN ('verbal_reasoning', 'non_verbal')");
     } else if (bankMode === "intelligence") {
-      conditions.push("qb.question_type IN ('verbal_reasoning', 'non_verbal')");
+      addCondition("qb.question_type IN ('verbal_reasoning', 'non_verbal')");
     }
 
     if (subjectId && subjectId !== "all") {
-      conditions.push("qb.subject_id = ?");
-      params.push(Number(subjectId));
+      addCondition("qb.subject_id = ?", Number(subjectId));
     }
 
     if (chapterId && chapterId !== "all") {
-      conditions.push("qb.chapter_id = ?");
-      params.push(Number(chapterId));
+      addCondition("qb.chapter_id = ?", Number(chapterId));
     }
 
     if (courseId && courseId !== "all") {
       if (courseId === "none") {
-        conditions.push("qb.course_id IS NULL");
+        addCondition("qb.course_id IS NULL");
       } else {
-        conditions.push("qb.course_id = ?");
-        params.push(Number(courseId));
+        addCondition("qb.course_id = ?", Number(courseId));
       }
     }
 
@@ -51,27 +57,24 @@ export async function GET(req: NextRequest) {
     }
 
     if (subType && subType !== "all") {
-      conditions.push("(qb.options_json LIKE ? OR qb.options_json LIKE ?)");
-      params.push(`%"sub_type":"${subType}"%`, `%"sub_type": "${subType}"%`);
+      addCondition("(qb.options_json LIKE ? OR qb.options_json LIKE ?)", `%"sub_type":"${subType}"%`, `%"sub_type": "${subType}"%`);
     }
 
     if (groupCode && groupCode !== "all") {
-      conditions.push("json_extract(qb.options_json, '$.group_code') = ?");
-      params.push(groupCode);
+      addCondition("json_extract(qb.options_json, '$.group_code') = ?", groupCode);
     }
 
     if (difficulty && difficulty !== "all") {
-      conditions.push("qb.difficulty = ?");
-      params.push(difficulty);
+      addCondition("qb.difficulty = ?", difficulty);
     }
 
     if (search && search.trim()) {
-      conditions.push("(qb.question_text LIKE ? OR qb.topic LIKE ? OR qb.tags LIKE ?)");
       const term = `%${search.trim()}%`;
-      params.push(term, term, term);
+      addCondition("(qb.question_text LIKE ? OR qb.topic LIKE ? OR qb.tags LIKE ?)", term, term, term);
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+    const typeCountWhereClause = typeCountConditions.length > 0 ? `WHERE ${typeCountConditions.join(" AND ")}` : "";
 
     const countRows = await query<{ total: number }>(`
       SELECT COUNT(*) as total 
@@ -79,6 +82,17 @@ export async function GET(req: NextRequest) {
       ${whereClause}
     `, params);
     const total = countRows[0]?.total || 0;
+
+    const typeCountRows = await query<{ question_type: string; cnt: number }>(`
+      SELECT qb.question_type, COUNT(*) as cnt
+      FROM question_bank qb
+      ${typeCountWhereClause}
+      GROUP BY qb.question_type
+    `, typeCountParams);
+    const typeCounts: Record<string, number> = {};
+    for (const row of typeCountRows) {
+      typeCounts[row.question_type] = Number(row.cnt) || 0;
+    }
 
     const questions = await query(`
       SELECT 
@@ -103,6 +117,7 @@ export async function GET(req: NextRequest) {
       total,
       limit,
       offset,
+      typeCounts,
       questions
     });
   } catch (err: any) {

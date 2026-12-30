@@ -253,6 +253,7 @@ export default function QuestionBankManager({
   initialDirectionGroups?: QuestionDirectionGroup[];
 }) {
   const [questions, setQuestions] = useState<QuestionBankItem[]>(initialQuestions);
+  const [scopedTypeCounts, setScopedTypeCounts] = useState<Record<string, number> | null>(null);
   const [bankMode, setBankMode] = useState<"academic" | "intelligence">("intelligence");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCourse, setSelectedCourse] = useState<string>("");
@@ -263,12 +264,22 @@ export default function QuestionBankManager({
   const [selectedGroupCode, setSelectedGroupCode] = useState<string>("");
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>("");
 
+  // Academic subjects exclude Intelligence subjects (VR / NVR), which belong to the Intelligence Bank tab
+  const academicSubjects = useMemo(
+    () =>
+      subjects.filter((s) => {
+        const code = (s.code || "").trim().toUpperCase();
+        return code !== "VR" && code !== "NVR";
+      }),
+    [subjects]
+  );
+
   // Chapters available for the currently selected Subject filter
   const filterChapters = useMemo(() => {
     if (!selectedSubject || selectedSubject === "all") return [];
-    const subj = subjects.find((s) => String(s.id) === selectedSubject);
+    const subj = academicSubjects.find((s) => String(s.id) === selectedSubject);
     return subj?.chapters || [];
-  }, [selectedSubject, subjects]);
+  }, [selectedSubject, academicSubjects]);
 
   // Determine if any filter or search query is currently active
   const hasActiveFilter = Boolean(
@@ -518,6 +529,7 @@ export default function QuestionBankManager({
   const fetchQuestions = async () => {
     if (!hasActiveFilter) {
       setQuestions([]);
+      setScopedTypeCounts(null);
       setIsDataLoading(false);
       return;
     }
@@ -543,6 +555,9 @@ export default function QuestionBankManager({
       if (data?.questions) {
         setQuestions(data.questions);
       }
+      if (data?.typeCounts) {
+        setScopedTypeCounts(data.typeCounts);
+      }
     } catch (e: any) {
       console.error("Failed to load questions:", e);
       showNotice(e.message || "Failed to sync question bank", "error");
@@ -555,6 +570,7 @@ export default function QuestionBankManager({
   useEffect(() => {
     if (!hasActiveFilter) {
       setQuestions([]);
+      setScopedTypeCounts(null);
       setIsDataLoading(false);
       return;
     }
@@ -1145,8 +1161,8 @@ export default function QuestionBankManager({
 
     const defaultSubjId = selectedSubject && selectedSubject !== "all"
       ? selectedSubject
-      : subjects[0]?.id ? String(subjects[0].id) : "";
-    const defaultSubj = subjects.find((s) => String(s.id) === defaultSubjId);
+      : academicSubjects[0]?.id ? String(academicSubjects[0].id) : "";
+    const defaultSubj = academicSubjects.find((s) => String(s.id) === defaultSubjId);
     const defaultChapId = selectedChapter && selectedChapter !== "all"
       ? selectedChapter
       : defaultSubj?.chapters?.[0]?.id ? String(defaultSubj.chapters[0].id) : "";
@@ -2729,20 +2745,20 @@ export default function QuestionBankManager({
         <button
           onClick={() => {
             setBankMode("academic");
-            setSelectedType(selectedType === "mcq" ? "" : "mcq");
+            setSelectedType("");
             setSelectedSubType("");
           }}
-          className={`text-left p-4 rounded-2xl border transition shadow-xs active:scale-[0.99] cursor-pointer ${selectedType === "mcq" ? "bg-purple-50/60 border-purple-400 ring-2 ring-purple-500/20" : "bg-white border-slate-200/80 hover:border-slate-300 hover:shadow-sm"
+          className={`text-left p-4 rounded-2xl border transition shadow-xs active:scale-[0.99] cursor-pointer ${bankMode === "academic" && !selectedType ? "bg-purple-50/60 border-purple-400 ring-2 ring-purple-500/20" : "bg-white border-slate-200/80 hover:border-slate-300 hover:shadow-sm"
             }`}
         >
           <div className="flex items-center justify-between">
-            <span className="text-sm font-bold text-slate-600">Multiple Choice (MCQ)</span>
-            <CheckCircle2 className="w-5 h-5 text-purple-600" />
+            <span className="text-sm font-bold text-slate-600">Academic Subjects</span>
+            <BookOpen className="w-5 h-5 text-purple-600" />
           </div>
           <div className="mt-1.5 text-3xl font-black text-slate-900 font-heading">
-            {(stats.mcq_count ?? questions.filter(q => q.question_type === "mcq").length).toLocaleString()}
+            {(stats.academic_count ?? questions.filter(q => q.question_type !== "verbal_reasoning" && q.question_type !== "non_verbal").length).toLocaleString()}
           </div>
-          <p className="text-xs text-slate-500 mt-1">Academic Subject MCQs</p>
+          <p className="text-xs text-slate-500 mt-1">All academic question types</p>
         </button>
 
         <button
@@ -2893,7 +2909,7 @@ export default function QuestionBankManager({
                 >
                   <option value="">Select Subject</option>
                   <option value="all">All Subjects</option>
-                  {subjects.map((s) => (
+                  {academicSubjects.map((s) => (
                     <option key={s.id} value={String(s.id)}>
                       {s.code} - {s.name} ({s.question_count || 0})
                     </option>
@@ -2936,8 +2952,18 @@ export default function QuestionBankManager({
               <option value="">Select Question Type</option>
               <option value="all">
                 {bankMode === "intelligence"
-                  ? `All Intelligence Types (${(stats.intelligence_count ?? ((stats.verbal_count || 0) + (stats.non_verbal_count || 0))).toLocaleString()})`
-                  : `All Academic Types (${(stats.academic_count ?? 0).toLocaleString()})`}
+                  ? `All Intelligence Types (${(
+                      hasActiveFilter && scopedTypeCounts
+                        ? (scopedTypeCounts.verbal_reasoning || 0) + (scopedTypeCounts.non_verbal || 0)
+                        : (stats.intelligence_count ?? ((stats.verbal_count || 0) + (stats.non_verbal_count || 0)))
+                    ).toLocaleString()})`
+                  : `All Academic Types (${(
+                      hasActiveFilter && scopedTypeCounts
+                        ? Object.entries(scopedTypeCounts)
+                            .filter(([k]) => k !== "verbal_reasoning" && k !== "non_verbal")
+                            .reduce((sum, [, v]) => sum + (Number(v) || 0), 0)
+                        : (stats.academic_count ?? 0)
+                    ).toLocaleString()})`}
               </option>
               {Object.entries(TYPE_CONFIG)
                 .filter(([typeKey]) => {
@@ -2945,7 +2971,10 @@ export default function QuestionBankManager({
                   return bankMode === "intelligence" ? isIntel : !isIntel;
                 })
                 .map(([typeKey, cfg]) => {
-                  const count = (stats as any)[`${typeKey}_count`] ?? (questions.length > 0 ? questions.filter(q => q.question_type === typeKey).length : null);
+                  const count =
+                    hasActiveFilter && scopedTypeCounts
+                      ? (scopedTypeCounts[typeKey] ?? 0)
+                      : ((stats as any)[`${typeKey}_count`] ?? (questions.length > 0 ? questions.filter(q => q.question_type === typeKey).length : null));
                   return (
                     <option key={typeKey} value={typeKey}>
                       {cfg.label} {count !== null && count !== undefined ? `(${Number(count).toLocaleString()})` : ""}
@@ -3084,6 +3113,7 @@ export default function QuestionBankManager({
                 setSelectedSubType("");
                 setSelectedDifficulty("");
                 setQuestions([]);
+                setScopedTypeCounts(null);
               }}
               className="px-3.5 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:text-rose-600 hover:bg-rose-50 border border-slate-200/80 transition flex items-center gap-1.5 shrink-0 cursor-pointer"
               title="Reset all filters"
@@ -3344,7 +3374,7 @@ export default function QuestionBankManager({
                 </button>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {subjects.map((subj) => (
+                {academicSubjects.map((subj) => (
                   <div key={subj.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <button
@@ -3946,7 +3976,7 @@ export default function QuestionBankManager({
                         value={formData.subject_id}
                         onChange={(e) => {
                           const newSid = e.target.value;
-                          const matched = subjects.find((s) => String(s.id) === newSid);
+                          const matched = academicSubjects.find((s) => String(s.id) === newSid);
                           setFormData({
                             ...formData,
                             subject_id: newSid,
@@ -3956,7 +3986,7 @@ export default function QuestionBankManager({
                         className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       >
                         <option value="">Select Subject</option>
-                        {subjects.map(s => (
+                        {academicSubjects.map(s => (
                           <option key={s.id} value={String(s.id)}>{s.code} - {s.name}</option>
                         ))}
                       </select>
@@ -3970,7 +4000,7 @@ export default function QuestionBankManager({
                         className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                       >
                         <option value="">Select Unit / Chapter</option>
-                        {(subjects.find(s => String(s.id) === String(formData.subject_id))?.chapters || []).map(ch => (
+                        {(academicSubjects.find(s => String(s.id) === String(formData.subject_id))?.chapters || []).map(ch => (
                           <option key={ch.id} value={String(ch.id)}>{ch.title}</option>
                         ))}
                       </select>
